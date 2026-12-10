@@ -74,9 +74,16 @@ jobs:
         run: npm run build
 
       # The hosting account has shell access disabled, so deployment is
-      # pure SFTP/scp — no remote commands. scp on the Ubuntu runner uses
-      # the SFTP protocol by default, which this account permits.
+      # pure SFTP — no remote commands.
+      #
+      # The cPanel host's firewall intermittently blocks individual GitHub
+      # runner IPs. Retrying from the same runner never helps (same IP), so an
+      # unreachable host skips the deploy with a warning instead of failing:
+      # the scrape is already cached and the next run (30 min) deploys it. The
+      # "Deploy staleness guard" below still fails loudly if no deploy has
+      # landed for 3h+, so a real outage can't go silent.
       - name: Setup SSH key
+        id: ssh
         env:
           CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
           CPANEL_SSH_KEY: ${{ secrets.CPANEL_SSH_KEY }}
@@ -89,39 +96,58 @@ jobs:
           printf '%s\n' "$CPANEL_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
 
-          # ssh-keyscan occasionally times out reaching the cPanel host from
-          # the runner (~1% of runs). Retry with backoff so a transient blip
-          # doesn't fail the whole scrape+deploy — the scrape is already done
-          # and cached by this point, so only the deploy would be lost.
-          scanned=0
-          for attempt in 1 2 3 4 5; do
+          for attempt in 1 2 3; do
             if ssh-keyscan -T 20 -p "$SSH_PORT" -H "$CPANEL_HOST" > ~/.ssh/known_hosts.tmp 2>/dev/null && [ -s ~/.ssh/known_hosts.tmp ]; then
               mv ~/.ssh/known_hosts.tmp ~/.ssh/known_hosts
-              scanned=1
-              break
+              echo "reachable=true" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
-            echo "ssh-keyscan attempt $attempt failed; retrying in 30s"
-            sleep 30
+            echo "ssh-keyscan attempt $attempt/3 failed" >&2
+            [ "$attempt" -lt 3 ] && sleep 20
           done
-          if [ "$scanned" != 1 ]; then
-            echo "ssh-keyscan could not reach $CPANEL_HOST:$SSH_PORT after 5 attempts" >&2
+          echo "reachable=false" >> "$GITHUB_OUTPUT"
+          echo "::warning title=Deploy skipped::cPanel host unreachable from this runner's IP; the next scheduled run will deploy."
+
+      - name: Restore last-deploy timestamp
+        if: steps.ssh.outputs.reachable != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .last-deploy
+          key: last-deploy-${{ github.run_id }}
+          restore-keys: last-deploy-
+
+      - name: Deploy staleness guard
+        if: steps.ssh.outputs.reachable != 'true'
+        run: |
+          if [ ! -s .last-deploy ]; then
+            echo "::warning::No last-deploy timestamp recorded yet; not failing."
+            exit 0
+          fi
+          AGE_MIN=$(( ( $(date +%s) - $(cat .last-deploy) ) / 60 ))
+          echo "Last successful deploy was ${AGE_MIN} min ago."
+          if [ "$AGE_MIN" -ge 180 ]; then
+            echo "::error title=Site not deployed for ${AGE_MIN} min::cPanel host has been unreachable for 3h+; this is no longer a one-off runner IP block."
             exit 1
           fi
 
-      # Install lftp for parallel SFTP upload. A plain `scp -r` opens a
-      # fresh round-trip per file, so uploading ~1,200 small static-export
-      # files serially takes ~5 min even though the payload is only ~35 MB.
-      # lftp mirrors with many concurrent transfers, cutting it to ~1 min.
+      # Install lftp for parallel SFTP upload (~1,200 small files: scp took
+      # ~5 min, lftp mirror ~1 min). Runner images sometimes ship stale apt
+      # lists that don't know about lftp, so refresh the index on every
+      # attempt — retrying install alone can never succeed.
       - name: Install lftp
+        if: steps.ssh.outputs.reachable == 'true'
         run: |
-          for i in 1 2 3 4 5; do
-            command -v lftp >/dev/null || sudo apt-get install -y --no-install-recommends lftp && break
-            echo "apt-get attempt $i/3 failed; retrying in 30s..." >&2
-            sleep 30
+          for i in 1 2 3; do
+            command -v lftp >/dev/null && break
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq --no-install-recommends lftp && break
+            echo "lftp install attempt $i/3 failed; retrying in 20s..." >&2
+            sleep 20
           done
-          command -v lftp >/dev/null || { echo "lftp install failed after 5 attempts" >&2; exit 1; }
+          command -v lftp >/dev/null || { echo "lftp install failed after 3 attempts" >&2; exit 1; }
 
       - name: Deploy to cPanel
+        if: steps.ssh.outputs.reachable == 'true'
         env:
           CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
           CPANEL_USER: ${{ secrets.CPANEL_USER }}
@@ -152,3 +178,14 @@ jobs:
           mirror -R --verbose out/ "$TARGET/"
           bye
           LFTP
+
+      - name: Record deploy timestamp
+        if: steps.ssh.outputs.reachable == 'true'
+        run: date +%s > .last-deploy
+
+      - name: Save last-deploy timestamp
+        if: steps.ssh.outputs.reachable == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .last-deploy
+          key: last-deploy-${{ github.run_id }}
