@@ -4,7 +4,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 import { SITE, CONTACT_MAILTO } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Contact AEWaitTimes — Corrections, Data Issues and Enquiries",
+  title: "Contact Us — Corrections, Data Issues and Enquiries",
   description:
     "Get in touch with the AEWaitTimes team: report a wrong figure, flag a missing hospital, suggest a fix, or make a press or general enquiry.",
   alternates: { canonical: "/contact/" },

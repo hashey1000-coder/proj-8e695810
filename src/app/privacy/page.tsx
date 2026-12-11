@@ -4,7 +4,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 import { SITE, CONTACT_MAILTO } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — AEWaitTimes",
+  title: "Privacy Policy",
   description:
     "How AEWaitTimes handles data: the analytics and advertising cookies used, how your location is processed on the near-me page (and never stored), your choices, and your rights under UK GDPR.",
   alternates: { canonical: "/privacy/" },

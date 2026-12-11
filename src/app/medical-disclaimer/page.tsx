@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const metadata: Metadata = {
-  title: "Medical Disclaimer — AEWaitTimes Is Information, Not Advice",
+  title: "Medical Disclaimer — Information, Not Medical Advice",
   description:
     "AEWaitTimes provides waiting-time information only and is not medical advice. In a life-threatening emergency call 999; for urgent advice call NHS 111. How to use our figures safely.",
   alternates: { canonical: "/medical-disclaimer/" },

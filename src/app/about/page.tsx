@@ -4,7 +4,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 import { SITE, CONTACT_MAILTO } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "About AEWaitTimes — Who We Are and Why We Built This",
+  title: "About Us — Who We Are and Why We Built This",
   description:
     "AEWaitTimes is an independent, non-commercial tracker that pulls publicly published NHS A&E waiting figures into one place. Who runs it, how it stays independent, and how it's funded.",
   alternates: { canonical: "/about/" },

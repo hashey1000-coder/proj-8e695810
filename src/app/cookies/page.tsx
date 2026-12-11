@@ -5,7 +5,7 @@ import { SITE } from "@/lib/site";
 import { CookieSettingsButton } from "@/components/CookieConsent";
 
 export const metadata: Metadata = {
-  title: "Cookie Policy — AEWaitTimes",
+  title: "Cookie Policy",
   description:
     "The cookies AEWaitTimes uses — essential, analytics and advertising — what each is for, and how to change or withdraw your consent at any time.",
   alternates: { canonical: "/cookies/" },

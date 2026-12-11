@@ -4,7 +4,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Terms of Use — AEWaitTimes",
+  title: "Terms of Use",
   description:
     "The terms for using AEWaitTimes: that figures are information not medical advice, where the data comes from and who owns it, and the limits of our liability.",
   alternates: { canonical: "/terms/" },

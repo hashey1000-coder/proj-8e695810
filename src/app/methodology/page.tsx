@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const metadata: Metadata = {
-  title: "Methodology — How AEWaitTimes Collects and Checks Its Data",
+  title: "Methodology — How We Collect and Check Our Data",
   description:
     "Exactly how we gather A&E waiting figures: which feeds we read, how often we refresh, how live readings differ from statistical estimates, the checks every reading passes, and the limits you should know about.",
   alternates: { canonical: "/methodology/" },

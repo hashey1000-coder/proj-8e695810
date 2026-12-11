@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const metadata: Metadata = {
-  title: "Data Sources — Where Every AEWaitTimes Figure Comes From",
+  title: "Data Sources — Where Every Figure Comes From",
   description:
     "The exact public sources behind our A&E waiting figures: individual NHS trust dashboards, NHS England's monthly A&E statistics, Public Health Scotland, StatsWales and Northern Ireland's published waits.",
   alternates: { canonical: "/data-sources/" },
