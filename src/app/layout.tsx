@@ -20,19 +20,17 @@ export const metadata: Metadata = {
   description:
     "Check the latest A&E waiting times at NHS hospitals across England, Scotland, Wales and Northern Ireland before you set off. Live queue figures where trusts publish them, distance search and 24-hour trends, all in one place.",
   metadataBase: new URL("https://aewaittimes.co.uk"),
+  // NOTE: do NOT hardcode title/description here. When set, they pin og/twitter
+  // titles to the homepage value on every sub-page. Left unset, Next derives
+  // og:title / twitter:title from each page's own `title`, and the descriptions
+  // from each page's `description` — so every page gets a page-specific card.
   openGraph: {
     type: "website",
     locale: "en_GB",
     siteName: "AEWaitTimes",
-    title: "A&E Wait Times UK — Live NHS Emergency Queue Tracker",
-    description:
-      "The latest A&E queue figures for NHS hospitals across the UK — live where trusts publish them. Check the wait near you before you travel.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "A&E Wait Times UK — Live NHS Emergency Queue Tracker",
-    description:
-      "The latest A&E queue figures for NHS hospitals across the UK — live where trusts publish them. Check the wait near you before you travel.",
   },
   verification: {
     google: "6z8eo9e6eVk_ZLaaUlTjX_aIhi5gNgBfCquKWTcKLv4",
