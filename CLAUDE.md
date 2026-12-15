@@ -18,6 +18,12 @@ Live NHS A&E waiting-time tracker ("AEWaitTimes"). Independent sister project of
 - Canonical domain: https://aewaittimes.co.uk (metadataBase, sitemap, robots).
 - Each page sets its own `alternates.canonical`; never set one in the root layout.
 
+## Town pages
+- `/a-and-e-near/` (index) and `/a-and-e-near/[town]`: every department we track within 25 miles of a town, nearest first, with the live wait or the official estimate. Logic lives in `src/lib/data/towns.ts`.
+- Towns are the cities of departments we track. A town only gets a page with at least 3 departments within 25 miles (`MIN_DEPARTMENTS`), so no page is thin. Homepage shortcuts come from `POPULAR_TOWN_SLUGS`, and any slug that fails the threshold is dropped.
+- The sister site has `/towns/`; keep our slug, layout and copy distinct from it.
+- Known gap: we only list departments we track, so a town's true nearest A&E can be missing (each page says so).
+
 ## Commands
 - `npm run dev` — dev server (port 3000)
 - `npm run build` — static export to `out/`

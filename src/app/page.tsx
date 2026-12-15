@@ -13,6 +13,7 @@ import { SearchBar } from "@/components/SearchBar";
 import { DemandHeatmap } from "@/components/DemandHeatmap";
 import { WeeklyHeatmap } from "@/components/WeeklyHeatmap";
 import { getWeeklyPattern } from "@/lib/data/history";
+import { getPopularTowns } from "@/lib/data/towns";
 import { FAQ } from "@/components/FAQ";
 import { TimeAgo } from "@/components/TimeAgo";
 
@@ -32,6 +33,7 @@ export default function HomePage() {
   const regions = getRegions();
   const stats = getNationalStats();
   const nationalPattern = getWeeklyPattern();
+  const popularTowns = getPopularTowns();
 
   const withData = allHospitals.filter((h) => h.wait_minutes !== null);
   // Most recent reading across all reporting hospitals (the list is
@@ -96,6 +98,26 @@ export default function HomePage() {
 
               <div className="mt-8 max-w-xl">
                 <SearchBar hospitals={allHospitals} />
+              </div>
+
+              {/* Town-page shortcuts under the search box */}
+              <div className="mt-4 max-w-xl flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm">
+                <span className="text-slate-400 mr-1">Or pick a town:</span>
+                {popularTowns.slice(0, 7).map((t) => (
+                  <Link
+                    key={t.slug}
+                    href={`/a-and-e-near/${t.slug}`}
+                    className="rounded-full border border-slate-700 px-3 py-1 font-semibold text-slate-200 hover:border-teal-400 hover:text-teal-300 transition-colors"
+                  >
+                    {t.name}
+                  </Link>
+                ))}
+                <Link
+                  href="/a-and-e-near"
+                  className="px-2 py-1 font-bold text-teal-400 hover:text-teal-300"
+                >
+                  All towns →
+                </Link>
               </div>
             </div>
 
@@ -266,6 +288,35 @@ export default function HomePage() {
               </p>
             </Link>
           ))}
+        </div>
+      </section>
+
+      {/* ===== Town pages ===== */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-16">
+        <div className="mb-6">
+          <h2 className="text-2xl font-extrabold text-stone-900 tracking-tight">
+            A&amp;E near your town
+          </h2>
+          <p className="mt-1 text-stone-500 text-sm">
+            Every department around a town, nearest first, with the latest queue at each.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {popularTowns.map((t) => (
+            <Link
+              key={t.slug}
+              href={`/a-and-e-near/${t.slug}`}
+              className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-bold text-stone-800 hover:border-teal-500 hover:text-teal-700 transition-colors"
+            >
+              A&amp;E near {t.name}
+            </Link>
+          ))}
+          <Link
+            href="/a-and-e-near"
+            className="rounded-full bg-teal-600 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700 transition-colors"
+          >
+            See all towns →
+          </Link>
         </div>
       </section>
 
