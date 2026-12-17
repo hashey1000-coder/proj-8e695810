@@ -77,6 +77,28 @@ async function main() {
   // "estimated wait" fallbacks; cheap no-ops when already current.
   await refreshOfficialStats(db);
 
+  // Contact details and alternative names, backfilled from OpenStreetMap
+  // hospital records (data/hospital-details.json). Only fills empty fields,
+  // so hand-curated values always win.
+  const detailsPath = path.join(process.cwd(), "data", "hospital-details.json");
+  if (fs.existsSync(detailsPath)) {
+    const details = JSON.parse(fs.readFileSync(detailsPath, "utf-8")) as Record<
+      string,
+      { address?: string; postcode?: string; phone?: string; aliases?: string }
+    >;
+    let filled = 0;
+    for (const [slug, d] of Object.entries(details)) {
+      for (const col of ["address", "postcode", "phone", "aliases"] as const) {
+        const v = d[col];
+        if (!v) continue;
+        filled += db
+          .prepare(`UPDATE hospitals SET ${col} = ?, updated_at = datetime('now') WHERE slug = ? AND (${col} IS NULL OR ${col} = '')`)
+          .run(v, slug).changes;
+      }
+    }
+    if (filled > 0) console.log(`  Backfilled ${filled} contact/alias fields`);
+  }
+
   const results = await runAllScrapers();
 
   let totalUpdated = 0;

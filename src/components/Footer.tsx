@@ -6,6 +6,8 @@ const FOOTER_COLS: { heading: string; links: { label: string; href: string }[] }
     links: [
       { label: "All departments", href: "/hospitals" },
       { label: "Nearest to me", href: "/near-me" },
+      { label: "Quickest urgent treatment centre", href: "/urgent-treatment-centre-waiting-times" },
+      { label: "Quickest minor injuries unit", href: "/minor-injuries-unit-waiting-times" },
       { label: "Browse by region", href: "/regions" },
       { label: "National statistics", href: "/statistics" },
     ],
