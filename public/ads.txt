@@ -277,3 +277,5 @@ smartadserver.com, 4144, RESELLER
 9dotsmedia.com, 6545, RESELLER
 admatic.de, ade-pub-877885567, RESELLER
 rubiconproject.com, 25100, RESELLER
+advergic.com, DrEdHt1FCFGgwTEu, DIRECT
+google.com, pub-7124106569313574, RESELLER, f08c47fec0942fa0
