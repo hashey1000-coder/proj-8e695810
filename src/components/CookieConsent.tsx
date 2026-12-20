@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CONSENT_EVENT, CONSENT_STORAGE_KEY as STORAGE_KEY } from "@/lib/site";
 
-const STORAGE_KEY = "aewt-consent-v1";
 const OPEN_EVENT = "aewt-open-consent";
 
 type Choice = "granted" | "denied";
@@ -55,6 +55,8 @@ export function CookieConsent() {
       /* storage unavailable */
     }
     applyConsent(choice);
+    // Lets the ad loader (AdNetwork) start as soon as someone accepts.
+    window.dispatchEvent(new CustomEvent(CONSENT_EVENT, { detail: choice }));
     setOpen(false);
   }
 

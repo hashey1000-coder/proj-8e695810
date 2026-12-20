@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TrustBlock } from "@/components/TrustBlock";
+import { AdSlot } from "@/components/Ads";
 import {
   getNationalStats,
   getLongestWaits,
@@ -129,6 +130,8 @@ export default function StatisticsPage() {
       </section>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+        <AdSlot unit="Leaderboard" />
+
         {/* Distribution */}
         <div className="rounded-xl border border-stone-200 bg-white p-6 md:p-8">
           <h2 className="text-xl font-extrabold text-stone-900 tracking-tight mb-1">

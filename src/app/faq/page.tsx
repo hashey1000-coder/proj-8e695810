@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FAQ } from "@/components/FAQ";
 import { FAQ_ITEMS } from "@/lib/faq-data";
 import type { Metadata } from "next";
+import { AdSlot } from "@/components/Ads";
 
 export const metadata: Metadata = {
   title: "Your Questions on A&E Queues, Answered",
@@ -33,12 +34,15 @@ export default function FAQPage() {
         </p>
       </div>
 
+      <AdSlot unit="Leaderboard" />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
           <FAQ />
         </div>
 
         <aside className="space-y-6">
+          <AdSlot unit="Sidebar_Top" />
           <div className="rounded-xl border border-stone-200 bg-white p-5">
             <h2 className="text-sm font-extrabold text-stone-900 uppercase tracking-wide mb-3">
               Deeper reading
@@ -82,6 +86,8 @@ export default function FAQPage() {
               <strong>111</strong> when you need urgent advice on where to go.
             </p>
           </div>
+
+          <AdSlot unit="Sidebar_Bottom" />
         </aside>
       </div>
 

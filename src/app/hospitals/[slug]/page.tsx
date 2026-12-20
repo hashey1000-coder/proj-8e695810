@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TrustBlock } from "@/components/TrustBlock";
+import { AdSlot } from "@/components/Ads";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import {
@@ -346,6 +347,7 @@ export default async function HospitalDetailPage({
       )}
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
+        <AdSlot unit="Leaderboard" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main column */}
           <div className="lg:col-span-2 space-y-8">
@@ -494,6 +496,8 @@ export default async function HospitalDetailPage({
               </div>
             )}
 
+            <AdSlot unit="In_Content" />
+
             {/* Context paragraph */}
             <div className="rounded-xl border border-stone-200 bg-white p-6">
               <h2 className="text-lg font-extrabold text-stone-900 mb-3">
@@ -563,6 +567,7 @@ export default async function HospitalDetailPage({
 
           {/* Sidebar */}
           <div className="space-y-6">
+            <AdSlot unit="Sidebar_Top" />
             {nearby.length > 0 && (
               <div className="rounded-xl border border-stone-200 bg-white p-5">
                 <h2 className="text-sm font-extrabold text-stone-900 uppercase tracking-wide mb-4">
@@ -672,6 +677,8 @@ export default async function HospitalDetailPage({
                 immediately instead of comparing queues.
               </p>
             </div>
+
+            <AdSlot unit="Sidebar_Bottom" />
           </div>
         </div>
       </div>

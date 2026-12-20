@@ -1,5 +1,5 @@
 import Script from "next/script";
-import { SITE } from "@/lib/site";
+import { SITE, CONSENT_STORAGE_KEY } from "@/lib/site";
 
 const GA_MEASUREMENT_ID = SITE.analyticsId;
 
@@ -27,7 +27,7 @@ export function Analytics() {
             function gtag(){dataLayer.push(arguments);}
             window.gtag = gtag;
             var __c = 'denied';
-            try { if (localStorage.getItem('aewt-consent-v1') === 'granted') __c = 'granted'; } catch (e) {}
+            try { if (localStorage.getItem(${JSON.stringify(CONSENT_STORAGE_KEY)}) === 'granted') __c = 'granted'; } catch (e) {}
             gtag('consent', 'default', {
               ad_storage: __c,
               analytics_storage: __c,

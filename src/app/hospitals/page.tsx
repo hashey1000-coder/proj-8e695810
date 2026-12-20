@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { AdSlot } from "@/components/Ads";
 import { getAllHospitalsWithWaits, getNationalStats } from "@/lib/data/hospitals";
 import { HospitalsTable } from "@/components/HospitalsTable";
 import { HospitalsTableView, sortByWait } from "@/components/HospitalsTableView";
@@ -34,6 +35,8 @@ export default function HospitalsPage() {
         All {hospitals.length} departments on our watchlist, quickest first.
         Type below to narrow the list.
       </p>
+
+      <AdSlot unit="Leaderboard" />
 
       {/* The fallback is the full server-rendered table, so the prerendered
           HTML carries every hospital link; the client swaps in the

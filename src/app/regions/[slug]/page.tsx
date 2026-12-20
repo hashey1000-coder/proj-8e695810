@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TrustBlock } from "@/components/TrustBlock";
+import { AdSlot } from "@/components/Ads";
 import { notFound } from "next/navigation";
 import {
   getHospitalsByRegion,
@@ -107,6 +108,8 @@ export default async function RegionPage({
           </div>
         )}
       </div>
+
+      <AdSlot unit="Leaderboard" />
 
       <div className="rounded-xl border border-stone-200 overflow-hidden">
         {sorted.map((hospital, i) => (

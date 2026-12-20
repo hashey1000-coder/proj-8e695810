@@ -14,6 +14,7 @@ import { DemandHeatmap } from "@/components/DemandHeatmap";
 import { WeeklyHeatmap } from "@/components/WeeklyHeatmap";
 import { getWeeklyPattern } from "@/lib/data/history";
 import { getPopularTowns } from "@/lib/data/towns";
+import { AdSlot } from "@/components/Ads";
 import { FAQ } from "@/components/FAQ";
 import { TimeAgo } from "@/components/TimeAgo";
 
@@ -206,6 +207,8 @@ export default function HomePage() {
         </div>
       </section>
 
+      <AdSlot unit="Leaderboard" contained />
+
       {/* ===== Leaderboards ===== */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 -mt-0 pt-14">
         <div className="flex items-end justify-between mb-6">
@@ -359,6 +362,8 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+
+      <AdSlot unit="In_Content" contained />
 
       {/* ===== Timing heatmap ===== */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-16">

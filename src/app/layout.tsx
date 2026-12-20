@@ -5,6 +5,8 @@ import { Footer } from "@/components/Footer";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { Analytics } from "@/components/Analytics";
 import { CookieConsent } from "@/components/CookieConsent";
+import { AdNetwork } from "@/components/AdNetwork";
+import { AdSlot } from "@/components/Ads";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -55,10 +57,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col font-sans bg-stone-50 text-stone-900">
         <Header />
         <main className="flex-1">{children}</main>
+        <AdSlot unit="Bottom_BTF" contained />
         <Footer />
         <ScrollToTop />
         <CookieConsent />
         <Analytics />
+        <AdNetwork />
       </body>
     </html>
   );

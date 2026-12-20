@@ -23,3 +23,12 @@ export const SITE = {
 } as const;
 
 export const CONTACT_MAILTO = `mailto:${SITE.contactEmail}`;
+
+// Cookie-consent wiring shared by the banner, analytics and the ad loader.
+// The stored value is "granted" or "denied"; the event fires on every choice
+// with that value as `detail`.
+export const CONSENT_STORAGE_KEY = "aewt-consent-v1";
+export const CONSENT_EVENT = "aewt-consent-change";
+
+// Ad network (avads / advergic). Loaded only after cookie consent.
+export const AD_SCRIPT_SRC = "https://avads.live/s/av-aewaittimes-co-uk.js";

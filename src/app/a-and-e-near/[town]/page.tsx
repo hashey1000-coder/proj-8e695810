@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { formatWaitTime, waitSeverity, severityLabel, severityPill } from "@/lib/utils";
 import { TrustBlock } from "@/components/TrustBlock";
+import { AdSlot } from "@/components/Ads";
 import { getTypicalWait } from "@/lib/data/typical";
 import { getTowns, getTown, departmentsNear, nearbyTowns, RADIUS_MI } from "@/lib/data/towns";
 
@@ -142,6 +143,7 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
       </section>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
+        <AdSlot unit="Leaderboard" />
         <h2 className="text-2xl font-extrabold text-stone-900 tracking-tight mb-4">
           Departments near {t.name}, nearest first
         </h2>
@@ -204,6 +206,8 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
           This list covers the departments AEWaitTimes tracks. Your closest A&amp;E may not be
           one of them — if you&apos;re unsure where to go, call NHS 111.
         </p>
+
+        <AdSlot unit="In_Content" />
 
         <div className="mt-10 flex flex-wrap gap-2 text-sm">
           <span className="text-stone-500 mr-1 py-1">Nearby towns:</span>

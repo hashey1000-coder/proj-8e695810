@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGuideBySlug, GUIDES } from "@/lib/guides";
 import type { Metadata } from "next";
+import { AdSlot, AD_IN_CONTENT_HTML, AD_REPEATER_HTML } from "@/components/Ads";
 
 export function generateStaticParams() {
   return GUIDES.map((g) => ({ slug: g.slug }));
@@ -88,6 +89,7 @@ export default async function GuidePage({
       </section>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
+        <AdSlot unit="Leaderboard" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <article className="lg:col-span-2">
             <div className="rounded-xl border border-stone-200 bg-white p-6 md:p-10">
@@ -108,6 +110,7 @@ export default async function GuidePage({
           </article>
 
           <aside className="space-y-6">
+            <AdSlot unit="Sidebar_Top" />
             <div className="rounded-xl bg-rose-50 border border-rose-200 p-5">
               <h2 className="text-sm font-extrabold text-rose-900 mb-1.5">
                 Reading in an emergency?
@@ -154,6 +157,8 @@ export default async function GuidePage({
                 Departments near me
               </Link>
             </div>
+
+            <AdSlot unit="Sidebar_Bottom" />
           </aside>
         </div>
       </div>
@@ -173,6 +178,9 @@ function markdownToHtml(md: string): string {
   const lines = md.split("\n");
   const out: string[] = [];
   let i = 0;
+  // Ads between sections: the in-content unit before the 2nd heading, then
+  // a lazy repeater before every second heading after that (4th, 6th, ...).
+  let h2Count = 0;
 
   while (i < lines.length) {
     const line = lines[i];
@@ -189,6 +197,9 @@ function markdownToHtml(md: string): string {
     }
 
     if (line.startsWith("## ")) {
+      h2Count++;
+      if (h2Count === 2) out.push(AD_IN_CONTENT_HTML);
+      else if (h2Count >= 4 && h2Count % 2 === 0) out.push(AD_REPEATER_HTML);
       out.push(`<h2>${inlineFormat(line.slice(3))}</h2>`);
       i++;
       continue;
