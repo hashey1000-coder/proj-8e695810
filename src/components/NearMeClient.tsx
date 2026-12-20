@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { Fragment, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { AdSlot } from "@/components/Ads";
 
 interface HospitalData {
   id: string;
@@ -253,8 +254,8 @@ export function NearMeClient({ hospitals }: { hospitals: HospitalData[] }) {
               const displayWait = h.wait_minutes ?? h.typical_wait;
 
               return (
+                <Fragment key={h.id}>
                 <Link
-                  key={h.id}
                   href={`/hospitals/${h.slug}`}
                   className="flex items-center gap-4 px-4 sm:px-5 py-4 bg-white hover:bg-teal-50/40 border-b border-stone-100 last:border-0 transition-colors"
                 >
@@ -309,6 +310,9 @@ export function NearMeClient({ hospitals }: { hospitals: HospitalData[] }) {
                     )}
                   </div>
                 </Link>
+                {/* One ad partway down the results, never after the last row. */}
+                {i === 4 && nearby.length > 6 && <AdSlot unit="In_Content" />}
+                </Fragment>
               );
             })}
           </div>

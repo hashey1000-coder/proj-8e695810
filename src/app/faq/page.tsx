@@ -87,7 +87,6 @@ export default function FAQPage() {
             </p>
           </div>
 
-          <AdSlot unit="Sidebar_Bottom" />
         </aside>
       </div>
 

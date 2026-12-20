@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getRegions } from "@/lib/data/hospitals";
 import type { Metadata } from "next";
+import { AdSlot } from "@/components/Ads";
 
 export const metadata: Metadata = {
   title: "A&E Waiting Times by UK Region",
@@ -32,6 +33,8 @@ export default function RegionsPage() {
         between neighbouring towns. Pick an area to see every department we
         follow there, side by side.
       </p>
+
+      <AdSlot unit="Leaderboard" />
 
       <div className="space-y-10">
         {Object.entries(byCountry).map(([country, list]) => (

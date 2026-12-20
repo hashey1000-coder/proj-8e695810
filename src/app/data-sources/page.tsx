@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
+import { AdSlot } from "@/components/Ads";
 
 export const metadata: Metadata = {
   title: "Data Sources — Where Every Figure Comes From",
@@ -39,6 +40,8 @@ export default function DataSourcesPage() {
         official figures, clearly labelled as such, and updates when a new month is
         released.
       </p>
+
+      <AdSlot unit="In_Content" />
 
       <h2>Public Health Scotland — weekly A&amp;E activity (estimate)</h2>
       <p>

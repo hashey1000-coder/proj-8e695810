@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { TrustBlock } from "@/components/TrustBlock";
-import { AdSlot } from "@/components/Ads";
+import { AdSlot, AdRepeater } from "@/components/Ads";
 import {
   getNationalStats,
   getLongestWaits,
@@ -241,6 +241,8 @@ export default function StatisticsPage() {
           </div>
         )}
 
+        <AdSlot unit="In_Content" />
+
         {/* Top/bottom ten */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="rounded-xl border border-stone-200 overflow-hidden">
@@ -265,6 +267,8 @@ export default function StatisticsPage() {
             ))}
           </div>
         </div>
+
+        <AdRepeater />
 
         {/* All-time records */}
         {(records.longestEver || records.busiestEver) && records.coverageDays >= 3 && (

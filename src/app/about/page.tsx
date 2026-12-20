@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
+import { AdSlot } from "@/components/Ads";
 import { SITE, CONTACT_MAILTO } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -58,6 +59,8 @@ export default function AboutPage() {
           would rather show less than imply more than we know.
         </li>
       </ul>
+
+      <AdSlot unit="In_Content" />
 
       <h2>How it&apos;s funded</h2>
       <p>

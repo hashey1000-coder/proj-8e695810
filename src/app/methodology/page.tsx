@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
+import { AdSlot } from "@/components/Ads";
 
 export const metadata: Metadata = {
   title: "Methodology — How We Collect and Check Our Data",
@@ -52,6 +53,8 @@ export default function MethodologyPage() {
         they refresh when the underlying official release does, which is monthly for
         England and Wales and weekly for Scotland.
       </p>
+
+      <AdSlot unit="In_Content" />
 
       <h2>The checks every reading passes</h2>
       <p>

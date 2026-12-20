@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
+import { AdSlot } from "@/components/Ads";
 import { SITE, CONTACT_MAILTO } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -52,6 +53,8 @@ export default function EditorialPolicyPage() {
           to change a figure or their position.
         </li>
       </ul>
+
+      <AdSlot unit="In_Content" />
 
       <h2>How content is reviewed</h2>
       <p>

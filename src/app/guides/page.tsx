@@ -1,6 +1,12 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { GUIDES } from "@/lib/guides";
 import type { Metadata } from "next";
+import { AdSlot, AdRepeater } from "@/components/Ads";
+
+// An ad goes before a category once this many guide cards have been shown
+// since the last ad (~2 screens on mobile, where cards stack one per row).
+const GUIDES_PER_AD = 7;
 
 export const metadata: Metadata = {
   title: "Guides to Surviving the Emergency Department",
@@ -11,6 +17,21 @@ export const metadata: Metadata = {
 
 export default function GuidesPage() {
   const categories = [...new Set(GUIDES.map((g) => g.category))];
+
+  // First ad between categories is the In_Content unit, the rest repeaters.
+  const adBefore: (null | "main" | "repeat")[] = [];
+  let sinceAd = 0;
+  let placedMain = false;
+  for (const cat of categories) {
+    if (sinceAd >= GUIDES_PER_AD) {
+      adBefore.push(placedMain ? "repeat" : "main");
+      placedMain = true;
+      sinceAd = 0;
+    } else {
+      adBefore.push(null);
+    }
+    sinceAd += GUIDES.filter((g) => g.category === cat).length;
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
@@ -31,9 +52,14 @@ export default function GuidesPage() {
         </p>
       </div>
 
+      <AdSlot unit="Leaderboard" />
+
       <div className="space-y-12">
-        {categories.map((cat) => (
-          <div key={cat}>
+        {categories.map((cat, idx) => (
+          <Fragment key={cat}>
+          {adBefore[idx] === "main" && <AdSlot unit="In_Content" />}
+          {adBefore[idx] === "repeat" && <AdRepeater />}
+          <div>
             <h2 className="text-sm font-extrabold uppercase tracking-widest text-teal-700 mb-4">
               {cat}
             </h2>
@@ -60,6 +86,7 @@ export default function GuidesPage() {
               ))}
             </div>
           </div>
+          </Fragment>
         ))}
       </div>
 

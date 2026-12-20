@@ -158,7 +158,7 @@ export default async function GuidePage({
               </Link>
             </div>
 
-            <AdSlot unit="Sidebar_Bottom" />
+            <AdSlot unit="Sidebar_Bottom" desktopOnly />
           </aside>
         </div>
       </div>
@@ -178,9 +178,35 @@ function markdownToHtml(md: string): string {
   const lines = md.split("\n");
   const out: string[] = [];
   let i = 0;
-  // Ads between sections: the in-content unit before the 2nd heading, then
-  // a lazy repeater before every second heading after that (4th, 6th, ...).
-  let h2Count = 0;
+  // Ads go between content blocks, spaced by how much text has been read
+  // since the last ad. On a phone the article shows roughly 1,000 characters
+  // per screen, so the budgets below aim for an ad about every 2 screens.
+  // - Before a heading (## or ###): once SECTION_GAP_CHARS have passed.
+  // - Mid-section, before a paragraph: only after LONG_GAP_CHARS, and never
+  //   straight after a heading (an ad must not split a heading from its text).
+  // The first ad is the In_Content unit (one per page); the rest are lazy
+  // repeaters. Never before the first block or after the last. The page's
+  // leaderboard above the article counts as the "previous" ad at the start.
+  const SECTION_GAP_CHARS = 1300;
+  const LONG_GAP_CHARS = 2000;
+  const HEADING_CHARS = 60; // a heading's height, in equivalent text
+  const LIST_ITEM_CHARS = 40; // extra height per list item (marker, spacing)
+  let charsSinceAd = 0;
+  let seenHeading = false;
+  let lastWasHeading = false;
+  let placedMain = false;
+  const placeAd = () => {
+    out.push(placedMain ? AD_REPEATER_HTML : AD_IN_CONTENT_HTML);
+    placedMain = true;
+    charsSinceAd = 0;
+  };
+  const heading = (tag: "h2" | "h3", text: string) => {
+    if (seenHeading && charsSinceAd >= SECTION_GAP_CHARS) placeAd();
+    seenHeading = true;
+    lastWasHeading = true;
+    out.push(`<${tag}>${inlineFormat(text)}</${tag}>`);
+    charsSinceAd += HEADING_CHARS;
+  };
 
   while (i < lines.length) {
     const line = lines[i];
@@ -191,16 +217,13 @@ function markdownToHtml(md: string): string {
     }
 
     if (line.startsWith("### ")) {
-      out.push(`<h3>${inlineFormat(line.slice(4))}</h3>`);
+      heading("h3", line.slice(4));
       i++;
       continue;
     }
 
     if (line.startsWith("## ")) {
-      h2Count++;
-      if (h2Count === 2) out.push(AD_IN_CONTENT_HTML);
-      else if (h2Count >= 4 && h2Count % 2 === 0) out.push(AD_REPEATER_HTML);
-      out.push(`<h2>${inlineFormat(line.slice(3))}</h2>`);
+      heading("h2", line.slice(3));
       i++;
       continue;
     }
@@ -209,9 +232,11 @@ function markdownToHtml(md: string): string {
       out.push("<ul>");
       while (i < lines.length && lines[i].startsWith("- ")) {
         out.push(`<li>${inlineFormat(lines[i].slice(2))}</li>`);
+        charsSinceAd += lines[i].length + LIST_ITEM_CHARS;
         i++;
       }
       out.push("</ul>");
+      lastWasHeading = false;
       continue;
     }
 
@@ -222,13 +247,18 @@ function markdownToHtml(md: string): string {
         const m = lines[i].match(/^(\d+)\. (.+)/);
         if (!m) break;
         out.push(`<li>${inlineFormat(m[2])}</li>`);
+        charsSinceAd += lines[i].length + LIST_ITEM_CHARS;
         i++;
       }
       out.push("</ol>");
+      lastWasHeading = false;
       continue;
     }
 
+    if (!lastWasHeading && charsSinceAd >= LONG_GAP_CHARS) placeAd();
     out.push(`<p>${inlineFormat(line)}</p>`);
+    charsSinceAd += line.length;
+    lastWasHeading = false;
     i++;
   }
 

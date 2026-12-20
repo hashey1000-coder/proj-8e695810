@@ -1,5 +1,10 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import type { HospitalWithWait } from "@/lib/data/hospitals";
+import { AdRepeater } from "@/components/Ads";
+
+// A lazy ad row after every this-many hospitals (never after the last row).
+const AD_EVERY_ROWS = 20;
 import {
   formatWaitTime,
   waitSeverity,
@@ -56,10 +61,11 @@ export function HospitalsTableView({
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
-            {hospitals.map((hospital) => {
+            {hospitals.map((hospital, idx) => {
               const severity = waitSeverity(hospital.wait_minutes);
               return (
-                <tr key={hospital.id} className="hover:bg-teal-50/40 transition-colors">
+                <Fragment key={hospital.id}>
+                <tr className="hover:bg-teal-50/40 transition-colors">
                   <td className="px-3 sm:px-5 py-3.5">
                     <Link
                       href={`/hospitals/${hospital.slug}`}
@@ -101,6 +107,14 @@ export function HospitalsTableView({
                     </span>
                   </td>
                 </tr>
+                {(idx + 1) % AD_EVERY_ROWS === 0 && idx < hospitals.length - 1 && (
+                  <tr className="border-0">
+                    <td colSpan={5} className="p-0">
+                      <AdRepeater />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>

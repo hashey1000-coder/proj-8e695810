@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { TrustBlock } from "@/components/TrustBlock";
-import { AdSlot } from "@/components/Ads";
+import { Fragment } from "react";
+import { AdSlot, AdRepeater } from "@/components/Ads";
 import { notFound } from "next/navigation";
 import {
   getHospitalsByRegion,
@@ -113,12 +114,11 @@ export default async function RegionPage({
 
       <div className="rounded-xl border border-stone-200 overflow-hidden">
         {sorted.map((hospital, i) => (
-          <WaitRow
-            key={hospital.id}
-            hospital={hospital}
-            rank={i + 1}
-            showRegion={false}
-          />
+          <Fragment key={hospital.id}>
+            <WaitRow hospital={hospital} rank={i + 1} showRegion={false} />
+            {/* Long regions (South West, North West…) get an ad partway down. */}
+            {i === 9 && sorted.length > 14 && <AdRepeater />}
+          </Fragment>
         ))}
       </div>
 

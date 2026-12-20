@@ -14,7 +14,7 @@ import { DemandHeatmap } from "@/components/DemandHeatmap";
 import { WeeklyHeatmap } from "@/components/WeeklyHeatmap";
 import { getWeeklyPattern } from "@/lib/data/history";
 import { getPopularTowns } from "@/lib/data/towns";
-import { AdSlot } from "@/components/Ads";
+import { AdSlot, AdRepeater } from "@/components/Ads";
 import { FAQ } from "@/components/FAQ";
 import { TimeAgo } from "@/components/TimeAgo";
 
@@ -265,6 +265,8 @@ export default function HomePage() {
         </Link>
       </section>
 
+      <AdRepeater contained mobileOnly />
+
       {/* ===== Regions ===== */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-16">
         <div className="mb-6">
@@ -323,6 +325,8 @@ export default function HomePage() {
         </div>
       </section>
 
+      <AdSlot unit="In_Content" contained />
+
       {/* ===== How it works ===== */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-16">
         <div className="rounded-2xl bg-slate-900 p-8 md:p-10">
@@ -363,8 +367,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      <AdSlot unit="In_Content" contained />
-
       {/* ===== Timing heatmap ===== */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-16">
         <div className="rounded-xl border border-stone-200 bg-white p-6 md:p-8">
@@ -393,6 +395,8 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      <AdRepeater contained mobileOnly />
 
       {/* ===== Sourcing ===== */}
       <section id="sources" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-16">

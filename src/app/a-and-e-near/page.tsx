@@ -1,7 +1,13 @@
 // Index of every "A&E near <town>" page, grouped by region.
+import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getTowns, departmentsNear, RADIUS_MI } from "@/lib/data/towns";
+import { AdSlot, AdRepeater } from "@/components/Ads";
+
+// An ad goes before a region group once this many towns have been listed
+// since the last ad (~2 screens on mobile, where towns stack one per row).
+const TOWNS_PER_AD = 28;
 
 export const metadata: Metadata = {
   title: "A&E Near You, Town by Town — Every Town We Cover",
@@ -22,6 +28,23 @@ export default function TownsIndexPage() {
     byRegion.set(row.t.region, list);
   }
   const regions = [...byRegion.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+
+  // Which region groups get an ad in front: the first is the In_Content unit
+  // (one per page), the rest lazy repeaters. Spaced by towns listed, since
+  // region sizes vary from 1 to 20 towns.
+  const adBefore: (null | "main" | "repeat")[] = [];
+  let townsSinceAd = 0;
+  let placedMain = false;
+  for (const [, rows] of regions) {
+    if (townsSinceAd >= TOWNS_PER_AD) {
+      adBefore.push(placedMain ? "repeat" : "main");
+      placedMain = true;
+      townsSinceAd = 0;
+    } else {
+      adBefore.push(null);
+    }
+    townsSinceAd += rows.length;
+  }
 
   return (
     <div>
@@ -44,8 +67,12 @@ export default function TownsIndexPage() {
       </section>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-10">
-        {regions.map(([region, rows]) => (
-          <section key={region}>
+        <AdSlot unit="Leaderboard" />
+        {regions.map(([region, rows], idx) => (
+          <Fragment key={region}>
+          {adBefore[idx] === "main" && <AdSlot unit="In_Content" />}
+          {adBefore[idx] === "repeat" && <AdRepeater />}
+          <section>
             <h2 className="text-xl font-extrabold text-stone-900 tracking-tight mb-3">
               {region}{" "}
               <span className="text-sm font-semibold text-stone-400">
@@ -67,6 +94,7 @@ export default function TownsIndexPage() {
               ))}
             </div>
           </section>
+          </Fragment>
         ))}
       </div>
     </div>

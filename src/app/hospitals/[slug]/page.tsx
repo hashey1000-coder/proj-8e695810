@@ -678,7 +678,7 @@ export default async function HospitalDetailPage({
               </p>
             </div>
 
-            <AdSlot unit="Sidebar_Bottom" />
+            <AdSlot unit="Sidebar_Bottom" desktopOnly />
           </div>
         </div>
       </div>
