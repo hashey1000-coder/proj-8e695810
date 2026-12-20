@@ -60,7 +60,10 @@ async function main() {
     { trust: "Barts Health NHS Trust", url: "https://www.bartshealth.nhs.uk/" },
     { trust: "East Kent Hospitals University NHS Foundation Trust", url: "https://www.ekhuft.nhs.uk/" },
     { trust: "University Hospitals of North Midlands NHS Trust", url: "https://www.uhnm.nhs.uk/" }, // waittimes microsite returns 503
-    { trust: "University Hospitals Birmingham NHS Foundation Trust", url: "https://www.uhb.nhs.uk/" }, // old page soft-404s
+    // UHB's live waits page (Dec 2026); its feed is api.uhbdev.co.uk, see sources.ts
+    { trust: "University Hospitals Birmingham NHS Foundation Trust", url: "https://www.uhb.nhs.uk/services/emergency-department/live-emergency-department-a-and-e-waiting-times/" },
+    // live waits page removed Dec 2026 (404); feed disabled in sources.ts
+    { trust: "The Princess Alexandra Hospital NHS Trust", url: "https://www.pah.nhs.uk/" },
     // organisations that moved or merged
     { trust: "University Hospitals of Leicester NHS Trust", url: "https://www.uhleicester.nhs.uk/" },
     { trust: "Warrington and Halton Teaching Hospitals NHS Foundation Trust", url: "https://northcheshireandmersey.nhs.uk/urgent-and-emergency-care-wait-times/" },
@@ -74,7 +77,8 @@ async function main() {
   }
 
   // Official statistics (England monthly, Scotland weekly) feed the
-  // "estimated wait" fallbacks; cheap no-ops when already current.
+  // "estimated wait" fallbacks. Re-saved every run, so a newly configured
+  // trust or site mapping takes effect without waiting for the next release.
   await refreshOfficialStats(db);
 
   // Contact details and alternative names, backfilled from OpenStreetMap

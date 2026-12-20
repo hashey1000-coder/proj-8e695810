@@ -29,7 +29,11 @@ export const SOURCES: SourceConfig[] = [
   // --- JSON API ---
   {
     name: "University Hospitals Birmingham NHS Foundation Trust",
-    sourceUrl: "https://trustmigration.uhbdev.co.uk/AE_API/api.php",
+    // Same JSON shape ({Site, WTBS}) the trust's own live-waits page reads
+    // (uhb.nhs.uk/scripts/emergency-department-waiting-times.js). Moved here
+    // from trustmigration.uhbdev.co.uk/AE_API/api.php in Dec 2026. Solihull
+    // drops out of the feed while its UTC is closed (08:00–20:00 daily).
+    sourceUrl: "https://api.uhbdev.co.uk/api/ae-waiting-times",
     sourceType: "json",
     country: "England",
     region: "Birmingham & Solihull",
@@ -132,21 +136,26 @@ export const SOURCES: SourceConfig[] = [
   },
   // Lewisham/Greenwich WaitSmart returns 403
 
-  // Princess Alexandra Hospital (Harlow) — 3 departments
-  {
-    name: "The Princess Alexandra Hospital NHS Trust",
-    sourceUrl: "https://www.pah.nhs.uk/patients-visitors/waiting-times/urgent-and-emergency-care-waiting-times/",
-    sourceType: "generic",
-    country: "England",
-    region: "East of England",
-    hospitals: [
-      { siteKey: "Emergency Department (Adults)", name: "Princess Alexandra Hospital", slug: "princess-alexandra-hospital" },
-      { siteKey: "Children's Emergency Department", name: "Princess Alexandra Hospital Children's A&E", slug: "princess-alexandra-hospital-childrens-ae" },
-      // SDEC removed: the trust publishes no live SDEC wait — the "Same Day Emergency Care"
-      // heading is only a disclaimer paragraph, so matching it scraped a bogus wait from the
-      // adjacent adult-ED figures.
-    ],
-  },
+  // Princess Alexandra Hospital (Harlow) — DISABLED Dec 2026.
+  // The trust removed its live ED waits page: the URL below now returns 404
+  // to every client, and no published page on pah.nhs.uk carries the figures
+  // any more (checked via its WordPress search API). The page rendered the
+  // numbers itself — there was no separate feed to switch to. Harlow now
+  // shows the NHS England trust estimate instead (RQW in TRUST_ORG_CODES).
+  // To restore, uncomment if the trust republishes the page at this address
+  // (or update the URL). SDEC stays excluded: the trust publishes no live SDEC
+  // wait, and its heading only sat next to the adult-ED figures.
+  // {
+  //   name: "The Princess Alexandra Hospital NHS Trust",
+  //   sourceUrl: "https://www.pah.nhs.uk/patients-visitors/waiting-times/urgent-and-emergency-care-waiting-times/",
+  //   sourceType: "generic",
+  //   country: "England",
+  //   region: "East of England",
+  //   hospitals: [
+  //     { siteKey: "Emergency Department (Adults)", name: "Princess Alexandra Hospital", slug: "princess-alexandra-hospital" },
+  //     { siteKey: "Children's Emergency Department", name: "Princess Alexandra Hospital Children's A&E", slug: "princess-alexandra-hospital-childrens-ae" },
+  //   ],
+  // },
 
   // --- Generic (cheerio pattern matching) ---
   // Barts Health removed their wait times page (404 as of Sep 2026)

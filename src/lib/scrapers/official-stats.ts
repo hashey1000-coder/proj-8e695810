@@ -51,13 +51,6 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-function storedPeriod(db: Database.Database, keyType: string): string | null {
-  const row = db
-    .prepare("SELECT period FROM typical_waits WHERE key_type = ? LIMIT 1")
-    .get(keyType) as { period: string } | undefined;
-  return row?.period ?? null;
-}
-
 function upsert(
   db: Database.Database,
   keyType: string,
@@ -194,7 +187,9 @@ export async function refreshEnglandMonthly(db: Database.Database): Promise<stri
 
     const latest = links[0];
     const period = `${MONTHS[latest.month]} ${latest.year}`;
-    if (storedPeriod(db, "trust") === period) return `England: ${period} (current)`;
+    // Always re-save, even when the month is unchanged: otherwise a trust newly
+    // added to TRUST_ORG_CODES (or a corrected name) is silently ignored until
+    // the next month's release. Same rule as the snapshot fallback.
 
     const csvRes = await fetchPublication(latest.url);
     if (!csvRes.ok) {
@@ -317,7 +312,8 @@ export async function refreshScotlandWeekly(db: Database.Database): Promise<stri
   const latestWeek = latestRows[0].WeekEndingDate;
   const latestDate = ymdToDate(latestWeek);
   const period = `4 weeks to ${latestDate.toISOString().slice(0, 10)}`;
-  if (storedPeriod(db, "hospital") === period) return `Scotland: ${period} (current)`;
+  // Always re-save (the data is already fetched), so a site newly mapped in
+  // PHS_CODE_TO_SLUG takes effect now rather than after the next weekly release.
 
   // Aggregate the latest four published weeks per site. "Unplanned" only —
   // the "All" rows double-count against the category rows.

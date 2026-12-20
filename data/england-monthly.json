@@ -70,6 +70,10 @@
       "avgWaitMinutes": 220,
       "pctWithin4h": 51.9
     },
+    "The Princess Alexandra Hospital NHS Trust": {
+      "avgWaitMinutes": 173,
+      "pctWithin4h": 69.1
+    },
     "University Hospitals Birmingham NHS Foundation Trust": {
       "avgWaitMinutes": 215,
       "pctWithin4h": 53.5
