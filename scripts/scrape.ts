@@ -76,6 +76,19 @@ async function main() {
     if (res.changes > 0) console.log(`  Updated source link for ${c.trust}`);
   }
 
+  // NHS Wales' live feed (aeinfo.nhs.wales) was decommissioned; Welsh figures
+  // now come from StatsWales' monthly statistics. Rename the trust so Welsh
+  // pages stop saying "data via … aeinfo.nhs.wales", and point its source link
+  // at the dataset the figures come from. The slug stays, since seeds link by it.
+  const walesRename = db
+    .prepare("UPDATE trusts SET name = ?, source_url = ?, updated_at = datetime('now') WHERE name = ?")
+    .run(
+      "NHS Wales",
+      "https://stats.gov.wales/en-GB/3ce1cc28-0625-4674-89d6-9cf3a56f2d9c",
+      "NHS Wales (via aeinfo.nhs.wales)"
+    );
+  if (walesRename.changes > 0) console.log("  Renamed the Welsh trust and pointed it at StatsWales");
+
   // Official statistics (England monthly, Scotland weekly) feed the
   // "estimated wait" fallbacks. Re-saved every run, so a newly configured
   // trust or site mapping takes effect without waiting for the next release.

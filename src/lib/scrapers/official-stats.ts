@@ -385,11 +385,22 @@ export async function refreshScotlandWeekly(db: Database.Database): Promise<stri
 
 // ---------- Wales: StatsWales monthly 4-hour performance ----------
 
-// Full long-format dataset (~16 MB) — "Emergency departments: performance
-// against waiting times targets". Site-level, monthly. StatsWales has no
-// stable public REST API yet, but this download id is deterministic.
-const WALES_CSV =
-  "https://stats.gov.wales/en-GB/3ce1cc28-0625-4674-89d6-9cf3a56f2d9c/download/kbxv33jarpm4";
+// StatsWales dataset "Emergency departments: performance against waiting
+// times targets" — site-level, monthly, ~16 MB as a full long-format CSV.
+// There's no stable REST API: a full export is requested by submitting the
+// dataset page's download form, which redirects to an export URL whose id
+// changes with every monthly revision. Never hard-code that export URL — a
+// saved one is frozen at the revision it came from (one left our Welsh
+// estimates stuck on September 2026 for months).
+const WALES_DATASET = "https://stats.gov.wales/en-GB/3ce1cc28-0625-4674-89d6-9cf3a56f2d9c";
+const WALES_DOWNLOAD_FORM = new URLSearchParams({
+  view_type: "unfiltered", // full dataset, not the on-page filtered table
+  format: "csv",
+  view_choice: "raw", // plain numbers, no thousands separators
+  extended: "yes", // adds the *_reference / *_sort columns the parser uses
+  download_language: "en-GB",
+  selected_filter_options: "[]",
+}).toString();
 
 export const WALES_SNAPSHOT_PATH = "data/wales-monthly.json";
 
@@ -420,11 +431,22 @@ export interface WalesSnapshot {
  */
 export async function fetchWalesMonthly(): Promise<WalesSnapshot | null> {
   let body: string;
+  let exportUrl: string;
   try {
-    const res = await fetchWithRetry(WALES_CSV, {
-      headers: { "User-Agent": UA, Accept: "text/csv,*/*" },
+    // POST the download form; fetch follows the redirect to the current
+    // revision's export with a GET (as a browser would).
+    const res = await fetchWithRetry(`${WALES_DATASET}/download`, {
+      method: "POST",
+      headers: {
+        "User-Agent": UA,
+        Accept: "text/csv,*/*",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: WALES_DOWNLOAD_FORM,
+      redirect: "follow",
     });
     if (!res.ok) return null;
+    exportUrl = res.url;
     body = await res.text();
   } catch {
     return null;
@@ -475,7 +497,7 @@ export async function fetchWalesMonthly(): Promise<WalesSnapshot | null> {
       pctWithin4h: Math.round(v.pct * 10) / 10,
     };
   }
-  return { period: latestPeriod, source: WALES_CSV, hospitals };
+  return { period: latestPeriod, source: exportUrl, hospitals };
 }
 
 function loadWalesSnapshot(): WalesSnapshot | null {
