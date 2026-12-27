@@ -727,7 +727,7 @@ function buildHospitalSummary(
     const sev = severityLabel(waitSeverity(h.wait_minutes, h.wait_metric)).toLowerCase();
     const m = METRICS[metricOf(h.wait_metric)];
     let s = `At the last reading, ${h.name} was reporting ${withArticle(m.phrase)} of ${
-      h.wait_label ? h.wait_label.toLowerCase() : `about ${formatWaitTime(h.wait_minutes)}`
+      h.wait_label ? h.wait_label.toLowerCase() : h.wait_minutes === 0 ? "zero (no queue)" : `about ${formatWaitTime(h.wait_minutes)}`
     } — ${sev} for that measure`;
     // Compare only with departments publishing the same measure.
     if (peerAvg && !h.wait_label) {
@@ -815,7 +815,7 @@ function buildLocalFaqs(hospital: {
     q: `What's the current wait at ${hospital.name}?`,
     a:
       hospital.wait_minutes !== null
-        ? `The trust's latest published figure is ${withArticle(METRICS[metricOf(hospital.wait_metric)].phrase)} of ${hospital.wait_label ? hospital.wait_label.toLowerCase() : `about ${formatWaitTime(hospital.wait_minutes)}`}. That comes straight from the trust's own feed and shifts through the day — and remember triage decides the order patients are seen, so a genuinely urgent case never waits for the whole queue.`
+        ? `The trust's latest published figure is ${withArticle(METRICS[metricOf(hospital.wait_metric)].phrase)} of ${hospital.wait_label ? hospital.wait_label.toLowerCase() : hospital.wait_minutes === 0 ? "zero (no queue)" : `about ${formatWaitTime(hospital.wait_minutes)}`}. That comes straight from the trust's own feed and shifts through the day — and remember triage decides the order patients are seen, so a genuinely urgent case never waits for the whole queue.`
         : `No live figure is being published for ${hospital.name} at the moment. It's worth refreshing later, or phoning the hospital before travelling if timing matters to you.`,
   });
 

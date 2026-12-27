@@ -60,7 +60,8 @@ export function waitSeverity(
  * false precision, otherwise the exact time.
  */
 export function formatWaitDisplay(minutes: number, label?: string | null): string {
-  return label || formatWaitTime(minutes);
+  // A published 0 means nobody is waiting; "0 min" reads like a broken feed.
+  return label || (minutes === 0 ? "No queue" : formatWaitTime(minutes));
 }
 
 /** Human label shown in status pills across the site. */

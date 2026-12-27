@@ -9,6 +9,7 @@ import { METRICS, comparableWait, metricOf, withArticle } from "@/lib/wait-metri
 
 /** "longest wait to be seen of about 2 hr 10 min" / "… of over 6 hr" — always with its measure. */
 function figure(h: { wait_minutes: number | null; wait_label: string | null; wait_metric: string | null }): string {
+  if (!h.wait_label && h.wait_minutes === 0) return "no queue at all";
   const what = h.wait_label ? h.wait_label.toLowerCase() : `about ${formatWaitTime(h.wait_minutes!)}`;
   return `${withArticle(METRICS[metricOf(h.wait_metric)].phrase)} of ${what}`;
 }
@@ -52,7 +53,9 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
   const near = departmentsNear(t);
   const live = near.filter((x) => x.h.wait_minutes !== null);
   // Calmest on the fair basis: trusts publish different measures.
-  const quickest = [...live].sort(
+  // Children's departments are listed but never offered as the calmest
+  // option: most visitors can't use them.
+  const quickest = [...live].filter((x) => !/children|paediatric/i.test(x.h.name)).sort(
     (a, b) => comparableWait(a.h.wait_minutes!, a.h.wait_metric) - comparableWait(b.h.wait_minutes!, b.h.wait_metric)
   )[0];
   const nearestAE = near.find((x) => x.h.type === "AE");
