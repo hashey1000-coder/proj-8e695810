@@ -7,7 +7,8 @@ import {
   getRegions,
   getNationalStats,
 } from "@/lib/data/hospitals";
-import { formatWaitTime } from "@/lib/utils";
+import { formatWaitDisplay } from "@/lib/utils";
+import { METRICS } from "@/lib/wait-metric";
 import { WaitRow } from "@/components/WaitRow";
 import { SearchBar } from "@/components/SearchBar";
 import { DemandHeatmap } from "@/components/DemandHeatmap";
@@ -142,10 +143,17 @@ export default function HomePage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="rounded-xl bg-slate-900/60 p-4">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                      Average wait
+                      Busy right now
                     </p>
                     <p className="text-2xl font-extrabold text-white mt-1">
-                      {formatWaitTime(stats.avgWait)}
+                      {stats.reporting > 0 ? (
+                        <>
+                          {stats.busy}
+                          <span className="text-sm font-bold text-slate-400"> of {stats.reporting}</span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </p>
                   </div>
                   <div className="rounded-xl bg-slate-900/60 p-4">
@@ -160,7 +168,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {stats.shortestWait.slug && (
+                {stats.shortestWait && (
                   <Link
                     href={`/hospitals/${stats.shortestWait.slug}`}
                     className="mt-4 flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 hover:bg-emerald-500/20 transition-colors"
@@ -172,13 +180,14 @@ export default function HomePage() {
                       <p className="text-sm font-bold text-white truncate">
                         {stats.shortestWait.name}
                       </p>
+                      <p className="text-[10px] text-slate-400">{METRICS[stats.shortestWait.metric].phrase}</p>
                     </div>
                     <span className="ml-3 text-lg font-extrabold text-emerald-400 whitespace-nowrap">
-                      {formatWaitTime(stats.shortestWait.minutes)}
+                      {formatWaitDisplay(stats.shortestWait.minutes, stats.shortestWait.label)}
                     </span>
                   </Link>
                 )}
-                {stats.longestWait.slug && (
+                {stats.longestWait && (
                   <Link
                     href={`/hospitals/${stats.longestWait.slug}`}
                     className="mt-2.5 flex items-center justify-between rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 hover:bg-rose-500/20 transition-colors"
@@ -190,16 +199,18 @@ export default function HomePage() {
                       <p className="text-sm font-bold text-white truncate">
                         {stats.longestWait.name}
                       </p>
+                      <p className="text-[10px] text-slate-400">{METRICS[stats.longestWait.metric].phrase}</p>
                     </div>
                     <span className="ml-3 text-lg font-extrabold text-rose-400 whitespace-nowrap">
-                      {formatWaitTime(stats.longestWait.minutes)}
+                      {formatWaitDisplay(stats.longestWait.minutes, stats.longestWait.label)}
                     </span>
                   </Link>
                 )}
 
                 <p className="mt-4 text-[11px] text-slate-500 leading-relaxed">
                   Figures republished from each trust&apos;s own public feed,
-                  as of our most recent collection run.
+                  as of our most recent collection run. Trusts measure
+                  different things, so each is judged on its own scale.
                 </p>
               </div>
             </div>

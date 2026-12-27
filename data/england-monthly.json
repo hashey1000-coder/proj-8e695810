@@ -154,6 +154,10 @@
       "avgWaitMinutes": 223,
       "pctWithin4h": 50.6
     },
+    "East and North Hertfordshire NHS Trust": {
+      "avgWaitMinutes": 229,
+      "pctWithin4h": 48.3
+    },
     "Imperial College Healthcare NHS Trust": {
       "avgWaitMinutes": 212,
       "pctWithin4h": 54.6

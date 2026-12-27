@@ -269,7 +269,7 @@ export function getNationalTrendSummary(days = 30): TrendSummary {
 }
 
 export interface Records {
-  longestEver: { minutes: number; name: string; slug: string; when: string } | null;
+  longestEver: { minutes: number; label: string | null; metric: string | null; name: string; slug: string; when: string } | null;
   busiestEver: { patients: number; name: string; slug: string; when: string } | null;
   firstReading: string | null;
   totalReadings: number;
@@ -282,12 +282,14 @@ export function getRecords(): Records {
 
   const longest = db
     .prepare(
-      `SELECT wr.wait_minutes AS minutes, wr.scraped_at AS when_ts, h.name, h.slug
+      `SELECT wr.wait_minutes AS minutes, wr.wait_label AS label, t.wait_metric AS metric,
+              wr.scraped_at AS when_ts, h.name, h.slug
        FROM wait_readings wr JOIN hospitals h ON h.id = wr.hospital_id
+       JOIN trusts t ON t.id = h.trust_id
        WHERE wr.wait_minutes IS NOT NULL
        ORDER BY wr.wait_minutes DESC LIMIT 1`
     )
-    .get() as { minutes: number; when_ts: string; name: string; slug: string } | undefined;
+    .get() as { minutes: number; label: string | null; metric: string | null; when_ts: string; name: string; slug: string } | undefined;
 
   const busiest = db
     .prepare(
@@ -308,7 +310,7 @@ export function getRecords(): Records {
 
   return {
     longestEver: longest
-      ? { minutes: longest.minutes, name: longest.name, slug: longest.slug, when: longest.when_ts }
+      ? { minutes: longest.minutes, label: longest.label, metric: longest.metric, name: longest.name, slug: longest.slug, when: longest.when_ts }
       : null,
     busiestEver: busiest
       ? { patients: busiest.patients, name: busiest.name, slug: busiest.slug, when: busiest.when_ts }

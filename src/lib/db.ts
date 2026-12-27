@@ -78,4 +78,16 @@ function initSchema(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_readings_hospital_time ON wait_readings(hospital_id, scraped_at);
     CREATE INDEX IF NOT EXISTS idx_readings_time ON wait_readings(scraped_at);
   `);
+
+  // Added Dec 2026. trusts.wait_metric records what the trust's live figure
+  // measures (see src/lib/wait-metric.ts); wait_readings.wait_label keeps the
+  // trust's own wording when it publishes a band or range ("Over 6 hr").
+  const columns = (table: string) =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!columns("trusts").includes("wait_metric")) {
+    db.exec("ALTER TABLE trusts ADD COLUMN wait_metric TEXT");
+  }
+  if (!columns("wait_readings").includes("wait_label")) {
+    db.exec("ALTER TABLE wait_readings ADD COLUMN wait_label TEXT");
+  }
 }

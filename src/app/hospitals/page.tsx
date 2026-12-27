@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { AdSlot } from "@/components/Ads";
-import { getAllHospitalsWithWaits, getNationalStats } from "@/lib/data/hospitals";
+import { getAllHospitalsWithWaits } from "@/lib/data/hospitals";
 import { HospitalsTable } from "@/components/HospitalsTable";
 import { HospitalsTableView, sortByWait } from "@/components/HospitalsTableView";
 import type { Metadata } from "next";
@@ -15,7 +15,6 @@ export const metadata: Metadata = {
 
 export default function HospitalsPage() {
   const hospitals = getAllHospitalsWithWaits();
-  const nationalAvg = getNationalStats().avgWait;
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
@@ -46,12 +45,11 @@ export default function HospitalsPage() {
           <div className="mt-5 mb-8">
             <HospitalsTableView
               hospitals={sortByWait(hospitals)}
-              nationalAvg={nationalAvg}
             />
           </div>
         }
       >
-        <HospitalsTable hospitals={hospitals} nationalAvg={nationalAvg} />
+        <HospitalsTable hospitals={hospitals} />
       </Suspense>
     </div>
   );

@@ -1,3 +1,4 @@
+import { METRICS, metricOf } from "./wait-metric";
 export function generateId(): string {
   return crypto.randomUUID();
 }
@@ -39,14 +40,27 @@ export function formatWaitTime(minutes: number): string {
 }
 
 export function waitSeverity(
-  minutes: number | null
+  minutes: number | null,
+  metric?: string | null
 ): "short" | "moderate" | "long" | "unknown" {
   if (minutes === null) return "unknown";
-  if (minutes < 120) return "short";
-  // 240 itself counts as Steady so the labels match the published
-  // legend: Quiet <2h, Steady 2-4h, Busy over 4h.
-  if (minutes <= 240) return "moderate";
+  // Thresholds depend on what the figure measures (see wait-metric.ts): a
+  // longest wait or time in department is Quiet under 2h and Busy over 4h,
+  // a typical wait to be seen is Quiet under 1h and Busy over 2h. The upper
+  // threshold itself counts as Steady so labels match the published legend.
+  const { steadyAt, busyAt } = METRICS[metricOf(metric)];
+  if (minutes < steadyAt) return "short";
+  if (minutes <= busyAt) return "moderate";
   return "long";
+}
+
+/**
+ * The figure as the trust published it: a band ("Over 6 hr") or range
+ * ("2 hr 30 min – 3 hr") when that's all the trust gives, so we never show
+ * false precision, otherwise the exact time.
+ */
+export function formatWaitDisplay(minutes: number, label?: string | null): string {
+  return label || formatWaitTime(minutes);
 }
 
 /** Human label shown in status pills across the site. */

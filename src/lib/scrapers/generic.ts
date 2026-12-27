@@ -1,8 +1,9 @@
 import * as cheerio from "cheerio";
 import { getDb } from "../db";
-import { generateId, slugify } from "../utils";
-import type { SourceConfig, ParsedWaitTime } from "./sources";
+import { formatWaitTime, generateId, slugify } from "../utils";
+import type { SourceConfig, ParsedWaitTime, HospitalDetails } from "./sources";
 import { validateReading } from "./validate";
+import { staleByMinutes } from "./freshness";
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -53,6 +54,22 @@ export async function scrapeSource(config: SourceConfig): Promise<{
     }
 
     const body = await response.text();
+
+    // Refuse figures the trust's own page says it hasn't refreshed.
+    const pageText = body
+      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ");
+    const staleFor = staleByMinutes(pageText);
+    if (staleFor !== null) {
+      const hrs = Math.round(staleFor / 60);
+      return {
+        success: false,
+        hospitalsUpdated: 0,
+        errors: [`page says its figures were last updated ${hrs >= 48 ? `${Math.round(hrs / 24)} days` : `${hrs} hours`} ago — not published as live`],
+      };
+    }
+
     let parsed: ParsedWaitTime[];
 
     switch (config.sourceType) {
@@ -80,6 +97,8 @@ export async function scrapeSource(config: SourceConfig): Promise<{
 
     const db = getDb();
     const trustId = ensureTrust(db, config);
+    db.prepare("UPDATE trusts SET wait_metric = ? WHERE id = ? AND (wait_metric IS NULL OR wait_metric != ?)")
+      .run(config.metric, trustId, config.metric);
 
     for (const p of parsed) {
       try {
@@ -88,11 +107,14 @@ export async function scrapeSource(config: SourceConfig): Promise<{
           errors.push(`${p.hospitalName}: rejected ${check.reason}`);
           continue;
         }
-        const hospitalId = ensureHospital(db, p, config, trustId);
+        const hospitalId = ensureHospital(
+          db, p, config, trustId,
+          config.hospitals.find((h) => h.slug === p.hospitalSlug)?.details
+        );
         db.prepare(
-          `INSERT INTO wait_readings (id, hospital_id, wait_minutes, patients_waiting, total_patients, source_timestamp, freshness)
-           VALUES (?, ?, ?, ?, ?, datetime('now'), 'live')`
-        ).run(generateId(), hospitalId, p.waitMinutes, p.patientsWaiting ?? null, p.totalPatients ?? null);
+          `INSERT INTO wait_readings (id, hospital_id, wait_minutes, patients_waiting, total_patients, source_timestamp, freshness, wait_label)
+           VALUES (?, ?, ?, ?, ?, datetime('now'), 'live', ?)`
+        ).run(generateId(), hospitalId, p.waitMinutes, p.patientsWaiting ?? null, p.totalPatients ?? null, p.waitLabel ?? null);
         // Keep opening hours in sync when the source publishes them
         if (p.openingHours) {
           db.prepare(
@@ -130,6 +152,7 @@ export function parseJson(body: string, config: SourceConfig): ParsedWaitTime[] 
         hospitalSlug: mapping.slug,
         hospitalName: mapping.name,
         waitMinutes: typeof waitMinutes === "number" ? waitMinutes : parseWaitText(String(waitMinutes)),
+        waitLabel: typeof waitMinutes === "number" ? null : parseWaitLabel(String(waitMinutes)),
         type: mapping.type,
       });
     }
@@ -141,14 +164,15 @@ export function parseJson(body: string, config: SourceConfig): ParsedWaitTime[] 
 
 export function parsePlainText(body: string, config: SourceConfig): ParsedWaitTime[] {
   const text = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  const waitMinutes = parseWaitText(text);
+  const wait = parseWait(text);
   const mapping = config.hospitals[0];
   if (!mapping) return [];
 
   return [{
     hospitalSlug: mapping.slug,
     hospitalName: mapping.name,
-    waitMinutes,
+    waitMinutes: wait?.minutes ?? null,
+    waitLabel: wait?.label ?? null,
     type: mapping.type,
   }];
 }
@@ -172,13 +196,15 @@ export function parseHtmlTable(body: string, config: SourceConfig): ParsedWaitTi
     if (!mapping) return;
 
     let waitMinutes: number | null = null;
+    let waitLabel: string | null = null;
     let totalPatients: number | null = null;
 
     for (const text of cellTexts.slice(1)) {
       if (text === "CLOSED" || text === "-" || text === "No data") continue;
-      const parsed = parseWaitText(text);
+      const parsed = parseWait(text);
       if (parsed !== null && waitMinutes === null) {
-        waitMinutes = parsed;
+        waitMinutes = parsed.minutes;
+        waitLabel = parsed.label;
         continue;
       }
       const num = parseInt(text);
@@ -191,6 +217,7 @@ export function parseHtmlTable(body: string, config: SourceConfig): ParsedWaitTi
       hospitalSlug: mapping.slug,
       hospitalName: mapping.name,
       waitMinutes,
+      waitLabel,
       totalPatients,
       type: mapping.type,
     });
@@ -209,18 +236,25 @@ export function parseHtmlTable(body: string, config: SourceConfig): ParsedWaitTi
     );
     if (!mapping) return;
     if (results.find((r) => r.hospitalSlug === mapping.slug)) return;
+    // Kent prints "Last updated" per unit: skip a unit whose own figures
+    // have stopped refreshing even while the rest of the page is current.
+    if (staleByMinutes(sectionEl.text()) !== null) return;
 
     let dataNumbers = sectionEl.find(".data-number, .data-display").map((_j, el) => $(el).text().trim()).get().filter(Boolean);
     if (dataNumbers.length === 0) {
       dataNumbers = sectionEl.find(".data-item").map((_j, el) => $(el).text().trim()).get().filter(Boolean);
     }
     let waitMinutes: number | null = null;
+    let waitLabel: string | null = null;
     let patientsWaiting: number | null = null;
 
     for (const text of dataNumbers) {
-      const parsed = parseWaitText(text);
+      const parsed = parseWait(text);
       if (parsed !== null) {
-        if (waitMinutes === null) waitMinutes = parsed;
+        if (waitMinutes === null) {
+          waitMinutes = parsed.minutes;
+          waitLabel = parsed.label;
+        }
         continue;
       }
       const num = parseInt(text.replace(/[^\d]/g, ""));
@@ -234,6 +268,7 @@ export function parseHtmlTable(body: string, config: SourceConfig): ParsedWaitTi
         hospitalSlug: mapping.slug,
         hospitalName: mapping.name,
         waitMinutes,
+        waitLabel,
         patientsWaiting,
         type: mapping.type,
       });
@@ -262,15 +297,27 @@ export function parseHtmlEmbedded(body: string, config: SourceConfig): ParsedWai
     const mapping = config.hospitals[0];
     const pageText = $("body").text();
     let waitMinutes: number | null = null;
+    let waitLabel: string | null = null;
+
+    // A source can name the exact element holding its figure (Milton Keynes
+    // shows a triage wait and a time in department side by side).
+    if (config.waitSelector) {
+      const w = parseWait($(config.waitSelector).first().text());
+      if (w) {
+        waitMinutes = w.minutes;
+        waitLabel = w.label;
+      }
+    }
 
     const triageEl = $("[class*='AverageWaitTime']:not([class*='AverageWaitTime2']), [class*='averageWaitTime']:not([class*='averageWaitTime2'])").first();
-    if (triageEl.length) waitMinutes = parseWaitText(triageEl.text());
+    if (waitMinutes === null && triageEl.length) waitMinutes = parseWaitText(triageEl.text());
 
     if (waitMinutes === null) waitMinutes = parseWaitNearLabel(pageText);
     if (waitMinutes === null) waitMinutes = parseWaitText(pageText);
     let totalPatients: number | null = null;
 
-    const patientMatch = pageText.match(/(\d+)\s*patient/i);
+    const patientsText = config.patientsSelector ? $(config.patientsSelector).first().text() : pageText;
+    const patientMatch = patientsText.match(/(\d+)\s*patient/i);
     if (patientMatch) totalPatients = parseInt(patientMatch[1]);
 
     if (waitMinutes !== null) {
@@ -278,6 +325,7 @@ export function parseHtmlEmbedded(body: string, config: SourceConfig): ParsedWai
         hospitalSlug: mapping.slug,
         hospitalName: mapping.name,
         waitMinutes,
+        waitLabel,
         totalPatients,
         type: mapping.type,
       });
@@ -285,20 +333,26 @@ export function parseHtmlEmbedded(body: string, config: SourceConfig): ParsedWai
     return results;
   }
 
-  interface EmbeddedCandidate { slug: string; name: string; wait: number; type?: "AE" | "MIU" | "UTC"; len: number }
+  interface EmbeddedCandidate { slug: string; name: string; wait: number; label: string | null; type?: "AE" | "MIU" | "UTC"; len: number }
   const candidates: EmbeddedCandidate[] = [];
 
   for (const mapping of config.hospitals) {
     const sections = $("tr, .department, .site, .hospital, [class*='site'], [class*='hospital'], [class*='panel'], [class*='card'], [class*='monitor']");
     sections.each((_i, el) => {
       const text = $(el).text();
-      if (!text.toLowerCase().includes(mapping.siteKey.toLowerCase())) return;
+      const lower = text.toLowerCase();
+      if (!lower.includes(mapping.siteKey.toLowerCase())) return;
+      // A block that also names another of the trust's sites can't say whose
+      // figure it holds — North Cheshire's page gave Runcorn ("Data
+      // unavailable") Warrington's "Over 4 hours" this way. Better no figure
+      // than someone else's.
+      if (config.hospitals.some((o) => o.slug !== mapping.slug && lower.includes(o.siteKey.toLowerCase()))) return;
 
-      const waitMinutes = parseWaitText(text);
-      if (waitMinutes !== null) {
+      const wait = parseWait(text);
+      if (wait !== null) {
         candidates.push({
           slug: mapping.slug, name: mapping.name,
-          wait: waitMinutes, type: mapping.type, len: text.length,
+          wait: wait.minutes, label: wait.label, type: mapping.type, len: text.length,
         });
       }
     });
@@ -313,6 +367,7 @@ export function parseHtmlEmbedded(body: string, config: SourceConfig): ParsedWai
       hospitalSlug: c.slug,
       hospitalName: c.name,
       waitMinutes: c.wait,
+      waitLabel: c.label,
       type: c.type,
     });
   }
@@ -337,7 +392,7 @@ export function parseGeneric(body: string, config: SourceConfig): ParsedWaitTime
 
   const norm = (s: string) => s.toLowerCase().replace(/[‘’′`]/g, "'");
 
-  interface Candidate { text: string; slug: string; name: string; wait: number; type?: "AE" | "MIU" | "UTC"; len: number; closed: boolean }
+  interface Candidate { text: string; slug: string; name: string; wait: number; label: string | null; type?: "AE" | "MIU" | "UTC"; len: number; closed: boolean }
   const candidates: Candidate[] = [];
 
   for (const selector of selectors) {
@@ -348,8 +403,10 @@ export function parseGeneric(body: string, config: SourceConfig): ParsedWaitTime
 
       for (const mapping of config.hospitals) {
         if (!normText.includes(norm(mapping.siteKey))) continue;
-        const waitMinutes = parseWaitText(text);
-        if (waitMinutes === null) continue;
+        // Never take a figure from a block that also names another site.
+        if (config.hospitals.some((o) => o.slug !== mapping.slug && normText.includes(norm(o.siteKey)))) continue;
+        const wait = parseWait(text);
+        if (wait === null) continue;
         // A block that publishes its own status element (Cornwall's
         // `MIUWaits_Status_Open` / `MIUWaits_Status_Closed`) is believed over its
         // wording: its opening-hours notes routinely say things like "Closed on
@@ -369,7 +426,7 @@ export function parseGeneric(body: string, config: SourceConfig): ParsedWaitTime
         }
         candidates.push({
           text, slug: mapping.slug, name: mapping.name,
-          wait: waitMinutes, type: mapping.type, len: textLen, closed,
+          wait: wait.minutes, label: wait.label, type: mapping.type, len: textLen, closed,
         });
       }
     });
@@ -400,6 +457,7 @@ export function parseGeneric(body: string, config: SourceConfig): ParsedWaitTime
       hospitalSlug: c.slug,
       hospitalName: c.name,
       waitMinutes: c.wait,
+      waitLabel: c.label,
       type: c.type,
       openingHours: openMatch ? `Open: ${openMatch[1].trim()}` : null,
     });
@@ -421,45 +479,64 @@ export function parseGeneric(body: string, config: SourceConfig): ParsedWaitTime
   return results;
 }
 
-export function parseWaitText(text: string): number | null {
+/**
+ * Minutes for ranking plus, when the trust only gives a band or range, the
+ * trust's own wording to display ("Over 6 hr", "2 hr 30 min – 3 hr") so the
+ * site never shows a precise-looking midpoint the trust didn't publish.
+ */
+export function parseWait(text: string): { minutes: number; label: string | null } | null {
   if (!text) return null;
+  const exact = (minutes: number) => ({ minutes, label: null });
+
+  // "2:00 hrs" / "0:30 hrs" (Wigan): clock-style hours and minutes. Checked
+  // first, or the hours-only rule below would read "00 hrs" as no wait.
+  const clockMatch = text.match(/\b(\d{1,2}):([0-5]\d)\s*(?:hours?|hrs?)\b/i);
+  if (clockMatch) return exact(parseInt(clockMatch[1]) * 60 + parseInt(clockMatch[2]));
 
   const rangeMatch = text.match(/(\d+)\s*(?:hours?|hrs?)\s*(?:(\d+)\s*(?:minutes?|mins?))?\s*-\s*(\d+)\s*(?:hours?|hrs?)\s*(?:(\d+)\s*(?:minutes?|mins?))?/i);
   if (rangeMatch) {
     const low = parseInt(rangeMatch[1]) * 60 + (rangeMatch[2] ? parseInt(rangeMatch[2]) : 0);
     const high = parseInt(rangeMatch[3]) * 60 + (rangeMatch[4] ? parseInt(rangeMatch[4]) : 0);
-    return Math.round((low + high) / 2);
+    return { minutes: Math.round((low + high) / 2), label: `${formatWaitTime(low)} – ${formatWaitTime(high)}` };
   }
 
   const mixedRangeMatch = text.match(/(\d+)\s*(?:minutes?|mins?)\s*-\s*(\d+)\s*(?:hours?|hrs?)\s*(?:(\d+)\s*(?:minutes?|mins?))?/i);
   if (mixedRangeMatch) {
     const low = parseInt(mixedRangeMatch[1]);
     const high = parseInt(mixedRangeMatch[2]) * 60 + (mixedRangeMatch[3] ? parseInt(mixedRangeMatch[3]) : 0);
-    return Math.round((low + high) / 2);
+    return { minutes: Math.round((low + high) / 2), label: `${formatWaitTime(low)} – ${formatWaitTime(high)}` };
   }
 
   const hourMinMatch = text.match(/(\d+)\s*(?:hours?|hrs?|h)\s*(?:&amp;|&|,|and)?\s*(\d+)\s*(?:minutes?|mins?|m)/i);
-  if (hourMinMatch) return parseInt(hourMinMatch[1]) * 60 + parseInt(hourMinMatch[2]);
+  if (hourMinMatch) return exact(parseInt(hourMinMatch[1]) * 60 + parseInt(hourMinMatch[2]));
 
   const moreMatch = text.match(/(?:over|more than)\s+(\d+)\s*(?:hours?|hrs?)/i);
-  if (moreMatch) return parseInt(moreMatch[1]) * 60 + 30;
+  if (moreMatch) return { minutes: parseInt(moreMatch[1]) * 60 + 30, label: `Over ${moreMatch[1]} hr` };
 
   const lessMatch = text.match(/(?:less than|under)\s+(\d+)\s*(?:hours?|hrs?)/i);
-  if (lessMatch) return Math.max(parseInt(lessMatch[1]) * 60 - 30, 15);
+  if (lessMatch) return { minutes: Math.max(parseInt(lessMatch[1]) * 60 - 30, 15), label: `Under ${lessMatch[1]} hr` };
 
   const hoursOnly = text.match(/(\d+)\s*(?:hours?|hrs?|h)\b/i);
   if (hoursOnly) {
     const hrs = parseInt(hoursOnly[1]);
-    if (hrs >= 0 && hrs < 24) return hrs * 60;
+    if (hrs >= 0 && hrs < 24) return exact(hrs * 60);
   }
 
   const minsOnly = text.match(/(\d+)\s*(?:minutes?|mins?|m)\b/i);
-  if (minsOnly) return parseInt(minsOnly[1]);
+  if (minsOnly) return exact(parseInt(minsOnly[1]));
 
   return null;
 }
 
-function ensureTrust(db: ReturnType<typeof getDb>, config: SourceConfig): string {
+export function parseWaitText(text: string): number | null {
+  return parseWait(text)?.minutes ?? null;
+}
+
+export function parseWaitLabel(text: string): string | null {
+  return parseWait(text)?.label ?? null;
+}
+
+export function ensureTrust(db: ReturnType<typeof getDb>, config: SourceConfig): string {
   const slug = slugify(config.name);
   const existing = db.prepare("SELECT id FROM trusts WHERE slug = ?").get(slug) as { id: string } | undefined;
   if (existing) return existing.id;
@@ -470,18 +547,35 @@ function ensureTrust(db: ReturnType<typeof getDb>, config: SourceConfig): string
   return id;
 }
 
-function ensureHospital(
+export function ensureHospital(
   db: ReturnType<typeof getDb>,
   p: ParsedWaitTime,
-  config: SourceConfig,
-  trustId: string
+  config: { country: string; region: string },
+  trustId: string,
+  details?: HospitalDetails
 ): string {
   const existing = db.prepare("SELECT id FROM hospitals WHERE slug = ?").get(p.hospitalSlug) as { id: string } | undefined;
-  if (existing) return existing.id;
+  if (existing) {
+    if (details) {
+      // Fill location fields the record is still missing; never overwrite.
+      db.prepare(
+        `UPDATE hospitals SET
+           address = COALESCE(address, ?), city = COALESCE(city, ?), postcode = COALESCE(postcode, ?),
+           lat = COALESCE(lat, ?), lng = COALESCE(lng, ?), opening_hours = COALESCE(opening_hours, ?)
+         WHERE id = ? AND (lat IS NULL OR city IS NULL OR postcode IS NULL)`
+      ).run(details.address, details.city, details.postcode, details.lat, details.lng, details.openingHours ?? null, existing.id);
+    }
+    return existing.id;
+  }
 
   const id = generateId();
   db.prepare(
-    `INSERT INTO hospitals (id, name, slug, type, country, region, trust_id) VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, p.hospitalName, p.hospitalSlug, p.type || "AE", config.country, config.region, trustId);
+    `INSERT INTO hospitals (id, name, slug, type, country, region, trust_id, address, city, postcode, lat, lng, opening_hours)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    id, p.hospitalName, p.hospitalSlug, p.type || "AE", config.country, config.region, trustId,
+    details?.address ?? null, details?.city ?? null, details?.postcode ?? null,
+    details?.lat ?? null, details?.lng ?? null, details?.openingHours ?? null
+  );
   return id;
 }

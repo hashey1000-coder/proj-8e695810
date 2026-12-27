@@ -6,11 +6,12 @@ import { AdRepeater } from "@/components/Ads";
 // A lazy ad row after every this-many hospitals (never after the last row).
 const AD_EVERY_ROWS = 20;
 import {
-  formatWaitTime,
+  formatWaitDisplay,
   waitSeverity,
   severityLabel,
   severityPill,
 } from "@/lib/utils";
+import { METRICS, comparableWait, metricOf } from "@/lib/wait-metric";
 
 /**
  * Quickest-first ordering shared by the interactive table and its
@@ -21,7 +22,8 @@ export function sortByWait(hospitals: HospitalWithWait[]): HospitalWithWait[] {
     if (a.wait_minutes === null && b.wait_minutes === null) return 0;
     if (a.wait_minutes === null) return 1;
     if (b.wait_minutes === null) return -1;
-    return a.wait_minutes - b.wait_minutes;
+    // Fair basis: a typical wait and a longest wait aren't the same measure.
+    return comparableWait(a.wait_minutes, a.wait_metric) - comparableWait(b.wait_minutes, b.wait_metric);
   });
 }
 
@@ -32,10 +34,8 @@ export function sortByWait(hospitals: HospitalWithWait[]): HospitalWithWait[] {
  */
 export function HospitalsTableView({
   hospitals,
-  nationalAvg,
 }: {
   hospitals: HospitalWithWait[];
-  nationalAvg: number;
 }) {
   return (
     <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
@@ -62,7 +62,7 @@ export function HospitalsTableView({
           </thead>
           <tbody className="divide-y divide-stone-100">
             {hospitals.map((hospital, idx) => {
-              const severity = waitSeverity(hospital.wait_minutes);
+              const severity = waitSeverity(hospital.wait_minutes, hospital.wait_metric);
               return (
                 <Fragment key={hospital.id}>
                 <tr className="hover:bg-teal-50/40 transition-colors">
@@ -83,16 +83,17 @@ export function HospitalsTableView({
                   </td>
                   <td className="px-3 sm:px-5 py-3.5 text-right">
                     {hospital.wait_minutes !== null ? (
-                      <span className="text-sm font-extrabold text-stone-900 whitespace-nowrap">
-                        {formatWaitTime(hospital.wait_minutes)}
-                      </span>
+                      <>
+                        <span className="block text-sm font-extrabold text-stone-900 whitespace-nowrap">
+                          {formatWaitDisplay(hospital.wait_minutes, hospital.wait_label)}
+                        </span>
+                        <span className="block text-[10px] text-stone-400 whitespace-nowrap">
+                          {METRICS[metricOf(hospital.wait_metric)].short}
+                        </span>
+                      </>
                     ) : (
                       <span className="text-xs text-stone-400 whitespace-nowrap">
-                        {hospital.avg_wait !== null
-                          ? `usual ~${hospital.avg_wait} min`
-                          : nationalAvg > 0
-                            ? `nat. ~${nationalAvg} min`
-                            : "—"}
+                        {hospital.avg_wait !== null ? `usual ~${hospital.avg_wait} min` : "—"}
                       </span>
                     )}
                   </td>

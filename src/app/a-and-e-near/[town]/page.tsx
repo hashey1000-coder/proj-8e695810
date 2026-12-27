@@ -4,7 +4,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { formatWaitTime, waitSeverity, severityLabel, severityPill } from "@/lib/utils";
+import { formatWaitDisplay, formatWaitTime, waitSeverity, severityLabel, severityPill } from "@/lib/utils";
+import { METRICS, comparableWait, metricOf, withArticle } from "@/lib/wait-metric";
+
+/** "longest wait to be seen of about 2 hr 10 min" / "… of over 6 hr" — always with its measure. */
+function figure(h: { wait_minutes: number | null; wait_label: string | null; wait_metric: string | null }): string {
+  const what = h.wait_label ? h.wait_label.toLowerCase() : `about ${formatWaitTime(h.wait_minutes!)}`;
+  return `${withArticle(METRICS[metricOf(h.wait_metric)].phrase)} of ${what}`;
+}
 import { TrustBlock } from "@/components/TrustBlock";
 import { AdSlot } from "@/components/Ads";
 import { getTypicalWait } from "@/lib/data/typical";
@@ -44,7 +51,10 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
 
   const near = departmentsNear(t);
   const live = near.filter((x) => x.h.wait_minutes !== null);
-  const quickest = [...live].sort((a, b) => a.h.wait_minutes! - b.h.wait_minutes!)[0];
+  // Calmest on the fair basis: trusts publish different measures.
+  const quickest = [...live].sort(
+    (a, b) => comparableWait(a.h.wait_minutes!, a.h.wait_metric) - comparableWait(b.h.wait_minutes!, b.h.wait_metric)
+  )[0];
   const nearestAE = near.find((x) => x.h.type === "AE");
   const nearestMinor = near.find((x) => x.h.type !== "AE");
   const aeCount = near.filter((x) => x.h.type === "AE").length;
@@ -59,11 +69,11 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
     }. ${live.length} of them ${live.length === 1 ? "is" : "are"} publishing a live wait right now.`
   );
   if (quickest) {
-    let s = `The shortest queue at the moment is at ${quickest.h.name}, ${quickest.mi.toFixed(
+    let s = `Allowing for what each trust measures, the calmest at the moment is ${quickest.h.name}, ${quickest.mi.toFixed(
       1
-    )} miles away, at about ${formatWaitTime(quickest.h.wait_minutes!)}`;
+    )} miles away, reporting ${figure(quickest.h)}`;
     if (nearestAE && nearestAE.h.id !== quickest.h.id && nearestAE.h.wait_minutes !== null) {
-      s += ` — against ${formatWaitTime(nearestAE.h.wait_minutes)} at ${nearestAE.h.name}, the closest A&E we track`;
+      s += `; ${nearestAE.h.name}, the closest A&E we track, reports ${figure(nearestAE.h)}`;
     }
     summary.push(s + ".");
   }
@@ -109,7 +119,7 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
                 <p className="text-xs text-slate-400">
                   {nearestAE.mi.toFixed(1)} mi ·{" "}
                   {nearestAE.h.wait_minutes !== null
-                    ? formatWaitTime(nearestAE.h.wait_minutes)
+                    ? `${formatWaitDisplay(nearestAE.h.wait_minutes, nearestAE.h.wait_label)} ${METRICS[metricOf(nearestAE.h.wait_metric)].phrase}`
                     : "no live feed"}
                 </p>
               </Link>
@@ -120,11 +130,12 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
                 className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 hover:bg-emerald-500/20 transition-colors"
               >
                 <p className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">
-                  Shortest queue within {RADIUS_MI} mi
+                  Calmest within {RADIUS_MI} mi
                 </p>
                 <p className="text-sm font-bold text-white mt-0.5">{quickest.h.name}</p>
                 <p className="text-xs text-slate-400">
-                  {quickest.mi.toFixed(1)} mi · {formatWaitTime(quickest.h.wait_minutes!)}
+                  {quickest.mi.toFixed(1)} mi · {formatWaitDisplay(quickest.h.wait_minutes!, quickest.h.wait_label)}{" "}
+                  {METRICS[metricOf(quickest.h.wait_metric)].phrase}
                 </p>
               </Link>
             )}
@@ -149,7 +160,7 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
         </h2>
         <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
           {near.map((x, i) => {
-            const sev = waitSeverity(x.h.wait_minutes);
+            const sev = waitSeverity(x.h.wait_minutes, x.h.wait_metric);
             return (
               <Link
                 key={x.h.id}
@@ -165,8 +176,11 @@ export default async function AreaPage({ params }: { params: Promise<{ town: str
                 </div>
                 {x.h.wait_minutes !== null ? (
                   <div className="text-right shrink-0">
-                    <p className="font-extrabold text-stone-900 tabular-nums">
-                      {formatWaitTime(x.h.wait_minutes)}
+                    <p className="font-extrabold text-stone-900 tabular-nums whitespace-nowrap">
+                      {formatWaitDisplay(x.h.wait_minutes, x.h.wait_label)}
+                    </p>
+                    <p className="text-[10px] text-stone-400 whitespace-nowrap">
+                      {METRICS[metricOf(x.h.wait_metric)].short}
                     </p>
                     <span
                       className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide ${severityPill(sev)}`}

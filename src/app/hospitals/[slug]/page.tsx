@@ -17,6 +17,8 @@ import {
   severityDotColor,
   haversineDistance,
 } from "@/lib/utils";
+import { formatWaitDisplay } from "@/lib/utils";
+import { METRICS, comparableWait, metricOf, peerKey, withArticle } from "@/lib/wait-metric";
 import { getHospitalImage } from "@/lib/hospital-images";
 import { getTypicalWait } from "@/lib/data/typical";
 import { getWeeklyPattern, getDailyTrend, DAY_LABELS } from "@/lib/data/history";
@@ -70,18 +72,22 @@ export default async function HospitalDetailPage({
   if (!hospital) notFound();
 
   const readings = getHospitalReadings(hospital.id, 24);
-  const severity = waitSeverity(hospital.wait_minutes);
+  const severity = waitSeverity(hospital.wait_minutes, hospital.wait_metric);
+  const metric = METRICS[metricOf(hospital.wait_metric)];
   const weeklyPattern = getWeeklyPattern(hospital.id);
   const waitTrend = getDailyTrend(hospital.id, 30);
 
   const allHospitals = getAllHospitalsWithWaits();
-  const nationalAvg = getNationalStats().avgWait;
+  // Like-for-like comparison: the average of departments publishing the same
+  // measure, only when enough do for it to mean something.
+  const sameMeasure = getNationalStats().byPeerGroup[peerKey(hospital.wait_metric, hospital.type)];
+  const peerAvg = sameMeasure && sameMeasure.count >= 3 ? sameMeasure : null;
   const typicalWait = getTypicalWait(slug, hospital.trust_name);
   const summary = buildHospitalSummary(
     hospital,
     weeklyPattern,
     waitTrend,
-    nationalAvg,
+    peerAvg,
     typicalWait
   );
   // Nearest departments by distance, capped at 100 km so a hospital in a
@@ -232,13 +238,13 @@ export default async function HospitalDetailPage({
             {/* Live figure */}
             <div className="shrink-0 rounded-2xl bg-slate-800/80 border border-slate-700 px-6 py-5 md:text-right">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-1">
-                {hospital.type === "AE" ? "Time in department now" : "Current wait"}
+                {hospital.wait_minutes !== null ? metric.label : "Current wait"}
               </p>
               {hospital.wait_minutes !== null ? (
                 <>
                   <div className="flex md:justify-end items-baseline gap-2">
                     <span className="text-4xl md:text-5xl font-extrabold text-white">
-                      {formatWaitTime(hospital.wait_minutes)}
+                      {formatWaitDisplay(hospital.wait_minutes, hospital.wait_label)}
                     </span>
                   </div>
                   <div className="flex md:justify-end items-center gap-2 mt-2">
@@ -247,7 +253,7 @@ export default async function HospitalDetailPage({
                     >
                       {severityLabel(severity)}
                     </span>
-                    {change !== null && change !== 0 && (
+                    {change !== null && change !== 0 && !hospital.wait_label && (
                       <span
                         className={`text-xs font-bold ${change < 0 ? "text-emerald-400" : "text-rose-400"}`}
                       >
@@ -283,9 +289,7 @@ export default async function HospitalDetailPage({
                     }
                     return (
                       <p className="text-xs text-slate-500 mt-1">
-                        {nationalAvg > 0
-                          ? `National average: ~${formatWaitTime(nationalAvg)}`
-                          : "Check back after the next data run"}
+                        No published figures for this department yet
                       </p>
                     );
                   })()}
@@ -478,7 +482,7 @@ export default async function HospitalDetailPage({
                   {weeklyPattern.coverageDays} days of our own readings. Teal is
                   calmer than usual for this department, rose is busier.
                 </p>
-                <WeeklyHeatmap pattern={weeklyPattern} />
+                <WeeklyHeatmap pattern={weeklyPattern} metric={hospital.wait_metric} />
               </div>
             )}
 
@@ -506,27 +510,36 @@ export default async function HospitalDetailPage({
               <p className="text-sm text-stone-600 leading-relaxed mb-4">
                 {hospital.wait_minutes !== null ? (
                   <>
-                    Right now the reading here is{" "}
-                    <strong>{formatWaitTime(hospital.wait_minutes)}</strong>.{" "}
+                    Right now the trust reports {withArticle(metric.phrase)} of{" "}
+                    <strong>{formatWaitDisplay(hospital.wait_minutes, hospital.wait_label)}</strong>.{" "}
                     {(() => {
+                      // Rank among live neighbours on the fair basis: trusts
+                      // publish different measures, so raw minutes (or a
+                      // regional average of them) don't compare.
                       const regionHospitals = allHospitals.filter(
-                        (h) => h.region === hospital.region && h.wait_minutes !== null
+                        (h) =>
+                          h.region === hospital.region &&
+                          h.wait_minutes !== null &&
+                          (h.type === "AE") === (hospital.type === "AE")
                       );
-                      if (regionHospitals.length < 2) return null;
-                      const avgWait = Math.round(
-                        regionHospitals.reduce((sum, h) => sum + (h.wait_minutes || 0), 0) /
-                          regionHospitals.length
-                      );
-                      const diff = hospital.wait_minutes! - avgWait;
+                      if (regionHospitals.length < 3) return null;
+                      const score = (h: { wait_minutes: number | null; wait_metric: string | null }) =>
+                        comparableWait(h.wait_minutes!, h.wait_metric);
+                      const mine = score(hospital);
+                      const calmer = regionHospitals.filter((h) => score(h) < mine).length;
+                      const rank = calmer + 1;
+                      const n = regionHospitals.length;
                       return (
                         <>
-                          The {hospital.region} average sits near{" "}
-                          <strong>{formatWaitTime(avgWait)}</strong>.{" "}
-                          {diff > 30
-                            ? "This department is running well above its neighbours — check the alternatives panel before setting off."
-                            : diff < -30
-                              ? "This department is currently one of the calmer options in its area."
-                              : "This department is tracking close to the local norm."}
+                          Of the {n} {hospital.region}{" "}
+                          {hospital.type === "AE" ? "A&Es" : "urgent care and minor injury units"} publishing
+                          live figures, it currently ranks <strong>{rank === 1 ? "calmest" : `${rank} of ${n}`}</strong>
+                          {rank === 1 ? "" : " (1 = calmest)"}, allowing for what each trust measures.{" "}
+                          {rank > n * 0.7
+                            ? "It's among the busiest in its area — check the alternatives panel before setting off."
+                            : rank <= Math.max(1, Math.floor(n * 0.3))
+                              ? "It's one of the calmer options in its area right now."
+                              : "It's tracking close to the middle of its area."}
                         </>
                       );
                     })()}
@@ -575,7 +588,7 @@ export default async function HospitalDetailPage({
                 </h2>
                 <div className="space-y-2.5">
                   {nearby.map((h) => {
-                    const s = waitSeverity(h.wait_minutes);
+                    const s = waitSeverity(h.wait_minutes, h.wait_metric);
                     return (
                       <Link
                         key={h.id}
@@ -593,7 +606,7 @@ export default async function HospitalDetailPage({
                           <span className="flex items-center gap-1.5 shrink-0">
                             <span className={`w-2 h-2 rounded-full ${severityDotColor(s)}`} />
                             <span className="text-sm font-extrabold text-stone-900 whitespace-nowrap">
-                              {h.wait_minutes}m
+                              {h.wait_label ?? `${h.wait_minutes}m`}
                             </span>
                           </span>
                         ) : (
@@ -701,28 +714,34 @@ function slotLabel(day: number, hour: number): string {
  * on there being enough of it, so no page claims more than it can support.
  */
 function buildHospitalSummary(
-  h: { name: string; type: string; wait_minutes: number | null; avg_wait: number | null },
+  h: { name: string; type: string; wait_minutes: number | null; wait_label: string | null; wait_metric: string | null; avg_wait: number | null },
   weeklyPattern: WeeklyPattern,
   waitTrend: TrendPoint[],
-  nationalAvg: number,
+  peerAvg: { avg: number; count: number } | null,
   typical: { avgWaitMinutes: number; pctWithin4h: number; period: string } | null
 ): string[] {
   const out: string[] = [];
   const dept = h.type === "AE" ? "A&E" : deptLabel(h.type);
 
   if (h.wait_minutes !== null) {
-    const sev = severityLabel(waitSeverity(h.wait_minutes)).toLowerCase();
-    let s = `At the last reading, ${h.name} was reporting a wait of about ${formatWaitTime(
-      h.wait_minutes
-    )} — ${sev} on our scale`;
-    if (nationalAvg > 0) {
-      const diff = h.wait_minutes - nationalAvg;
+    const sev = severityLabel(waitSeverity(h.wait_minutes, h.wait_metric)).toLowerCase();
+    const m = METRICS[metricOf(h.wait_metric)];
+    let s = `At the last reading, ${h.name} was reporting ${withArticle(m.phrase)} of ${
+      h.wait_label ? h.wait_label.toLowerCase() : `about ${formatWaitTime(h.wait_minutes)}`
+    } — ${sev} for that measure`;
+    // Compare only with departments publishing the same measure.
+    if (peerAvg && !h.wait_label) {
+      const diff = h.wait_minutes - peerAvg.avg;
       if (Math.abs(diff) >= 20) {
         s += `, roughly ${formatWaitTime(Math.abs(diff))} ${
           diff < 0 ? "shorter" : "longer"
-        } than the UK average of ${formatWaitTime(nationalAvg)} right now`;
+        } than the ${formatWaitTime(peerAvg.avg)} average across the ${peerAvg.count} ${
+          h.type === "AE" ? "A&Es" : "similar units"
+        } we track that publish the same measure`;
       } else {
-        s += `, in line with the UK average of about ${formatWaitTime(nationalAvg)}`;
+        s += `, in line with the ${formatWaitTime(peerAvg.avg)} average across the ${peerAvg.count} ${
+          h.type === "AE" ? "A&Es" : "similar units"
+        } that publish the same measure`;
       }
     }
     out.push(s + ".");
@@ -783,6 +802,8 @@ function buildLocalFaqs(hospital: {
   name: string;
   city: string | null;
   wait_minutes: number | null;
+  wait_label: string | null;
+  wait_metric: string | null;
   opening_hours: string | null;
   type: string;
   postcode: string | null;
@@ -794,7 +815,7 @@ function buildLocalFaqs(hospital: {
     q: `What's the current wait at ${hospital.name}?`,
     a:
       hospital.wait_minutes !== null
-        ? `The latest published reading is about ${formatWaitTime(hospital.wait_minutes)}. That comes straight from the trust's own feed and shifts through the day — and remember triage decides the order patients are seen, so a genuinely urgent case never waits for the whole queue.`
+        ? `The trust's latest published figure is ${withArticle(METRICS[metricOf(hospital.wait_metric)].phrase)} of ${hospital.wait_label ? hospital.wait_label.toLowerCase() : `about ${formatWaitTime(hospital.wait_minutes)}`}. That comes straight from the trust's own feed and shifts through the day — and remember triage decides the order patients are seen, so a genuinely urgent case never waits for the whole queue.`
         : `No live figure is being published for ${hospital.name} at the moment. It's worth refreshing later, or phoning the hospital before travelling if timing matters to you.`,
   });
 

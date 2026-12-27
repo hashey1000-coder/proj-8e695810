@@ -8,7 +8,8 @@ import {
   getRegions,
   getNationalStats,
 } from "@/lib/data/hospitals";
-import { formatWaitTime } from "@/lib/utils";
+import { waitSeverity } from "@/lib/utils";
+import { comparableWait } from "@/lib/wait-metric";
 import { WaitRow } from "@/components/WaitRow";
 import type { Metadata } from "next";
 
@@ -56,21 +57,19 @@ export default async function RegionPage({
   if (!region) notFound();
 
   const hospitals = getHospitalsByRegion(region);
-  const nationalAvg = getNationalStats().avgWait;
+  const national = getNationalStats();
 
+  // Busy counts compare fairly across trusts that publish different
+  // measures; a blended "region average" minutes figure did not.
   const withData = hospitals.filter((h) => h.wait_minutes !== null);
-  const avgWait =
-    withData.length > 0
-      ? Math.round(
-          withData.reduce((sum, h) => sum + h.wait_minutes!, 0) / withData.length
-        )
-      : null;
+  const busyHere = withData.filter((h) => waitSeverity(h.wait_minutes, h.wait_metric) === "long").length;
+  const nationalBusyPct = national.reporting > 0 ? Math.round((national.busy / national.reporting) * 100) : null;
 
   const sorted = [...hospitals].sort((a, b) => {
     if (a.wait_minutes !== null && b.wait_minutes === null) return -1;
     if (a.wait_minutes === null && b.wait_minutes !== null) return 1;
     if (a.wait_minutes !== null && b.wait_minutes !== null)
-      return a.wait_minutes - b.wait_minutes;
+      return comparableWait(a.wait_minutes, a.wait_metric) - comparableWait(b.wait_minutes, b.wait_metric);
     return a.name.localeCompare(b.name);
   });
 
@@ -95,17 +94,17 @@ export default async function RegionPage({
             our watchlist here, calmest first.
           </p>
         </div>
-        {avgWait !== null && (
+        {withData.length > 0 && (
           <div className="rounded-xl bg-slate-900 px-5 py-3.5 shrink-0">
             <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-              Region average
+              Busy right now
             </p>
             <p className="text-xl font-extrabold text-white mt-0.5">
-              {formatWaitTime(avgWait)}
+              {busyHere} <span className="text-sm font-bold text-slate-400">of {withData.length} live</span>
             </p>
-            <p className="text-[10px] text-slate-500">
-              national ~{formatWaitTime(nationalAvg)}
-            </p>
+            {nationalBusyPct !== null && (
+              <p className="text-[10px] text-slate-500">UK-wide: {nationalBusyPct}% busy</p>
+            )}
           </div>
         )}
       </div>

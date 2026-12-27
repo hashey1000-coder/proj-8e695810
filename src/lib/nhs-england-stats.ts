@@ -32,6 +32,7 @@ export const TRUST_ORG_CODES: Record<string, string> = {
   RX1: "Nottingham University Hospitals NHS Trust",
   RTH: "Oxford University Hospitals NHS Foundation Trust",
   RQW: "The Princess Alexandra Hospital NHS Trust",
+  RWH: "East and North Hertfordshire NHS Trust",
   RHW: "Royal Berkshire NHS Foundation Trust",
   REF: "Royal Cornwall Hospitals NHS Trust",
   RXK: "Sandwell and West Birmingham NHS Trust",

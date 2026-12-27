@@ -7,7 +7,8 @@ import {
   getShortestWaits,
 } from "@/lib/data/hospitals";
 import { getNationalTrendSummary, getRecords } from "@/lib/data/history";
-import { formatWaitTime } from "@/lib/utils";
+import { formatWaitDisplay, formatWaitTime } from "@/lib/utils";
+import { METRICS, metricOf } from "@/lib/wait-metric";
 import { WaitRow } from "@/components/WaitRow";
 import { TrendChart } from "@/components/TrendChart";
 import type { Metadata } from "next";
@@ -33,14 +34,10 @@ export default function StatisticsPage() {
       timeZone: "Europe/London",
     });
 
-  const pctUnder30 =
-    stats.reporting > 0 ? Math.round((stats.under30 / stats.reporting) * 100) : 0;
-  const pct3060 =
-    stats.reporting > 0
-      ? Math.round((stats.between30and60 / stats.reporting) * 100)
-      : 0;
-  const pctOver60 =
-    stats.reporting > 0 ? Math.round((stats.over60 / stats.reporting) * 100) : 0;
+  const pct = (n: number) => (stats.reporting > 0 ? Math.round((n / stats.reporting) * 100) : 0);
+  const pctQuiet = pct(stats.quiet);
+  const pctSteady = pct(stats.steady);
+  const pctBusy = pct(stats.busy);
 
   return (
     <div>
@@ -64,32 +61,32 @@ export default function StatisticsPage() {
           <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="rounded-xl bg-slate-800/70 border border-slate-700 p-5">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                Mean wait
+                Quiet now
               </p>
-              <p className="text-3xl font-extrabold text-white mt-1">
-                {formatWaitTime(stats.avgWait)}
+              <p className="text-3xl font-extrabold text-white mt-1">{stats.quiet}</p>
+              <p className="text-[10px] text-slate-500 mt-1">
+                {pctQuiet}% of live departments
               </p>
             </div>
             <div className="rounded-xl bg-slate-800/70 border border-slate-700 p-5">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                Median wait
+                Busy now
               </p>
-              <p className="text-3xl font-extrabold text-white mt-1">
-                {formatWaitTime(stats.medianWait)}
-              </p>
+              <p className="text-3xl font-extrabold text-white mt-1">{stats.busy}</p>
               <p className="text-[10px] text-slate-500 mt-1">
-                half of departments sit below this
+                {pctBusy}% of live departments
               </p>
             </div>
             <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-5">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">
                 Fastest
               </p>
-              {stats.shortestWait.slug ? (
+              {stats.shortestWait ? (
                 <>
                   <p className="text-3xl font-extrabold text-emerald-400 mt-1">
-                    {formatWaitTime(stats.shortestWait.minutes)}
+                    {formatWaitDisplay(stats.shortestWait.minutes, stats.shortestWait.label)}
                   </p>
+                  <p className="text-[10px] text-slate-500">{METRICS[stats.shortestWait.metric].phrase}</p>
                   <Link
                     href={`/hospitals/${stats.shortestWait.slug}`}
                     className="text-[11px] text-slate-300 hover:text-white underline underline-offset-2 mt-1 block truncate"
@@ -107,11 +104,12 @@ export default function StatisticsPage() {
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-rose-400">
                 Slowest
               </p>
-              {stats.longestWait.slug ? (
+              {stats.longestWait ? (
                 <>
                   <p className="text-3xl font-extrabold text-rose-400 mt-1">
-                    {formatWaitTime(stats.longestWait.minutes)}
+                    {formatWaitDisplay(stats.longestWait.minutes, stats.longestWait.label)}
                   </p>
+                  <p className="text-[10px] text-slate-500">{METRICS[stats.longestWait.metric].phrase}</p>
                   <Link
                     href={`/hospitals/${stats.longestWait.slug}`}
                     className="text-[11px] text-slate-300 hover:text-white underline underline-offset-2 mt-1 block truncate"
@@ -135,35 +133,41 @@ export default function StatisticsPage() {
         {/* Distribution */}
         <div className="rounded-xl border border-stone-200 bg-white p-6 md:p-8">
           <h2 className="text-xl font-extrabold text-stone-900 tracking-tight mb-1">
-            How the country splits by wait band
+            How the country splits right now
           </h2>
           <p className="text-sm text-stone-500 mb-6">
-            Share of live-reporting departments in each band at this moment.
+            Share of live-reporting departments that are quiet, steady or busy.
+            Trusts publish different measures, so each figure is judged on the
+            scale that suits it: a longest wait or time in department is busy
+            past 4 hours, a typical wait to be seen past 2 hours.{" "}
+            <Link href="/methodology/" className="font-bold text-teal-700 hover:underline">
+              How we judge it
+            </Link>
           </p>
 
           <div className="flex rounded-lg overflow-hidden h-12 mb-5">
-            {stats.under30 > 0 && (
+            {stats.quiet > 0 && (
               <div
                 className="bg-emerald-500 flex items-center justify-center text-white text-xs font-extrabold"
-                style={{ width: `${pctUnder30}%` }}
+                style={{ width: `${pctQuiet}%` }}
               >
-                {pctUnder30}%
+                {pctQuiet}%
               </div>
             )}
-            {stats.between30and60 > 0 && (
+            {stats.steady > 0 && (
               <div
                 className="bg-amber-400 flex items-center justify-center text-white text-xs font-extrabold"
-                style={{ width: `${pct3060}%` }}
+                style={{ width: `${pctSteady}%` }}
               >
-                {pct3060}%
+                {pctSteady}%
               </div>
             )}
-            {stats.over60 > 0 && (
+            {stats.busy > 0 && (
               <div
                 className="bg-rose-500 flex items-center justify-center text-white text-xs font-extrabold"
-                style={{ width: `${pctOver60}%` }}
+                style={{ width: `${pctBusy}%` }}
               >
-                {pctOver60}%
+                {pctBusy}%
               </div>
             )}
           </div>
@@ -171,21 +175,21 @@ export default function StatisticsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
             <div className="rounded-lg bg-emerald-50 border border-emerald-100 px-4 py-3">
               <span className="font-extrabold text-emerald-800">
-                {stats.under30} departments
+                {stats.quiet} departments
               </span>
-              <span className="text-emerald-700"> under 30 minutes</span>
+              <span className="text-emerald-700"> quiet</span>
             </div>
             <div className="rounded-lg bg-amber-50 border border-amber-100 px-4 py-3">
               <span className="font-extrabold text-amber-800">
-                {stats.between30and60} departments
+                {stats.steady} departments
               </span>
-              <span className="text-amber-700"> between 30 and 60 minutes</span>
+              <span className="text-amber-700"> steady</span>
             </div>
             <div className="rounded-lg bg-rose-50 border border-rose-100 px-4 py-3">
               <span className="font-extrabold text-rose-800">
-                {stats.over60} departments
+                {stats.busy} departments
               </span>
-              <span className="text-rose-700"> over an hour</span>
+              <span className="text-rose-700"> busy</span>
             </div>
           </div>
         </div>
@@ -213,10 +217,13 @@ export default function StatisticsPage() {
               )}
             </div>
             <p className="text-sm text-stone-500 mb-6">
-              Mean wait across all reporting departments, averaged by day over the
-              last {trend.points.length} days.
+              The average of every department&apos;s published figure, by day,
+              over the last {trend.points.length} days. Trusts publish different
+              measures (some their longest wait, some a typical one), so read
+              this for which way pressure is heading rather than as anyone&apos;s
+              actual wait.
               {trend.current !== null && (
-                <> This week it&apos;s averaging {formatWaitTime(trend.current)}.</>
+                <> This week the blended figure is {formatWaitTime(trend.current)}.</>
               )}
             </p>
             <TrendChart points={trend.points} height={200} />
@@ -288,8 +295,9 @@ export default function StatisticsPage() {
                     Longest wait recorded
                   </p>
                   <p className="text-3xl font-extrabold text-stone-900 mt-1">
-                    {formatWaitTime(records.longestEver.minutes)}
+                    {formatWaitDisplay(records.longestEver.minutes, records.longestEver.label)}
                   </p>
+                  <p className="text-[11px] text-stone-500">{METRICS[metricOf(records.longestEver.metric)].phrase}</p>
                   <Link
                     href={`/hospitals/${records.longestEver.slug}`}
                     className="text-xs text-stone-600 hover:text-teal-700 underline underline-offset-2 mt-1 block truncate"
@@ -327,15 +335,7 @@ export default function StatisticsPage() {
         <p className="text-center text-xs text-stone-400 max-w-xl mx-auto">
           Every figure is recomputed from trust-published data each time the
           site&apos;s data refreshes. aewaittimes.co.uk is an independent
-          project with no NHS affiliation
-          {stats.reporting > 0 && (
-            <>
-              {" "}
-              — the spread between best and worst right now is{" "}
-              {formatWaitTime(stats.longestWait.minutes - stats.shortestWait.minutes)}
-            </>
-          )}
-          .
+          project with no NHS affiliation.
         </p>
       </div>
 

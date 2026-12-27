@@ -12,10 +12,8 @@ import { HospitalsTableView, sortByWait } from "@/components/HospitalsTableView"
  */
 export function HospitalsTable({
   hospitals,
-  nationalAvg,
 }: {
   hospitals: HospitalWithWait[];
-  nationalAvg: number;
 }) {
   // Seeded from ?q= so the homepage search hands its query through
   // (requires the page to wrap this component in <Suspense>).
@@ -76,7 +74,7 @@ export function HospitalsTable({
         )}
       </div>
 
-      <HospitalsTableView hospitals={sorted} nationalAvg={nationalAvg} />
+      <HospitalsTableView hospitals={sorted} />
     </>
   );
 }

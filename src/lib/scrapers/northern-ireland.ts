@@ -3,6 +3,7 @@ import { getDb } from "../db";
 import { generateId, slugify } from "../utils";
 import { fetchWithRetry } from "./generic";
 import { validateReading } from "./validate";
+import { staleByMinutes } from "./freshness";
 
 const SOURCE_URL =
   "https://www.nidirect.gov.uk/articles/emergency-department-waiting-times";
@@ -35,6 +36,17 @@ export async function scrapeNorthernIreland(): Promise<{
     const html = await response.text();
     const $ = cheerio.load(html);
 
+    // nidirect prints "Last updated: 3.40 pm, Sunday 27 December 2026" above
+    // each table; refuse the lot if even the newest stamp is stale.
+    const staleFor = staleByMinutes($("body").text());
+    if (staleFor !== null) {
+      return {
+        success: false,
+        hospitalsUpdated: 0,
+        errors: [`page says its figures were last updated ${Math.round(staleFor / 60)} hours ago — not published as live`],
+      };
+    }
+
     const db = getDb();
     const trustSlug = slugify(TRUST_NAME);
     let trustId: string;
@@ -51,6 +63,9 @@ export async function scrapeNorthernIreland(): Promise<{
         "INSERT INTO trusts (id, name, slug, source_url, country) VALUES (?, ?, ?, ?, ?)"
       ).run(trustId, TRUST_NAME, trustSlug, SOURCE_URL, "Northern Ireland");
     }
+    // "Typical waiting time": nidirect defines it as the median from arrival
+    // to being seen by a clinician.
+    db.prepare("UPDATE trusts SET wait_metric = 'typical' WHERE id = ? AND (wait_metric IS NULL OR wait_metric != 'typical')").run(trustId);
 
     $("table").each((_tableIdx, table) => {
       $(table)

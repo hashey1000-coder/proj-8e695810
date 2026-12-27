@@ -1,11 +1,12 @@
 import Link from "next/link";
 import {
-  formatWaitTime,
+  formatWaitDisplay,
   waitSeverity,
   severityLabel,
   severityPill,
 } from "@/lib/utils";
 import type { HospitalWithWait } from "@/lib/data/hospitals";
+import { METRICS, metricOf } from "@/lib/wait-metric";
 
 /**
  * Compact ranked row used in leaderboard-style lists (homepage, statistics).
@@ -19,7 +20,7 @@ export function WaitRow({
   rank?: number;
   showRegion?: boolean;
 }) {
-  const severity = waitSeverity(hospital.wait_minutes);
+  const severity = waitSeverity(hospital.wait_minutes, hospital.wait_metric);
 
   return (
     <Link
@@ -47,14 +48,13 @@ export function WaitRow({
         {hospital.wait_minutes !== null ? (
           <>
             <span className="text-right">
-              <span className="block text-base font-extrabold text-stone-900 leading-none">
-                {formatWaitTime(hospital.wait_minutes)}
+              <span className="block text-base font-extrabold text-stone-900 leading-none whitespace-nowrap">
+                {formatWaitDisplay(hospital.wait_minutes, hospital.wait_label)}
               </span>
-              {hospital.patients_waiting !== null && (
-                <span className="block text-[10px] text-stone-400 mt-0.5">
-                  {hospital.patients_waiting} waiting
-                </span>
-              )}
+              <span className="block text-[10px] text-stone-400 mt-0.5 whitespace-nowrap">
+                {METRICS[metricOf(hospital.wait_metric)].short}
+                {hospital.patients_waiting !== null && ` · ${hospital.patients_waiting} waiting`}
+              </span>
             </span>
             <span
               className={`px-2 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${severityPill(severity)}`}

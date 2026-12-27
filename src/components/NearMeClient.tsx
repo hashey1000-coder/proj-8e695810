@@ -4,6 +4,8 @@ import { Fragment, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AdSlot } from "@/components/Ads";
+import { severityLabel, severityPill, waitSeverity } from "@/lib/utils";
+import { METRICS, metricOf } from "@/lib/wait-metric";
 
 interface HospitalData {
   id: string;
@@ -13,6 +15,8 @@ interface HospitalData {
   region: string | null;
   type: string;
   wait_minutes: number | null;
+  wait_label: string | null;
+  wait_metric: string | null;
   patients_waiting: number | null;
   typical_wait: number | null;
   pct_within_4h: number | null;
@@ -34,18 +38,6 @@ function haversine(lat1: number, lng1: number, lat2: number, lng2: number): numb
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function severityPill(mins: number): string {
-  if (mins < 120) return "bg-emerald-100 text-emerald-800";
-  if (mins <= 240) return "bg-amber-100 text-amber-800";
-  return "bg-rose-100 text-rose-800";
-}
-
-function severityWord(mins: number): string {
-  if (mins < 120) return "Quiet";
-  if (mins <= 240) return "Steady";
-  return "Busy";
 }
 
 function formatWait(mins: number): string {
@@ -282,14 +274,23 @@ export function NearMeClient({ hospitals }: { hospitals: HospitalData[] }) {
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                           LIVE
                         </span>
-                        <p className="text-lg font-extrabold text-stone-900 leading-none">
-                          {formatWait(h.wait_minutes!)}
+                        <p className="text-lg font-extrabold text-stone-900 leading-none whitespace-nowrap">
+                          {h.wait_label ?? formatWait(h.wait_minutes!)}
                         </p>
-                        <span
-                          className={`inline-block mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${severityPill(h.wait_minutes!)}`}
-                        >
-                          {severityWord(h.wait_minutes!)}
-                        </span>
+                        <p className="text-[10px] text-stone-400 mt-0.5 whitespace-nowrap">
+                          {METRICS[metricOf(h.wait_metric)].short}
+                        </p>
+                        {(() => {
+                          // Thresholds suit what the trust measures (see wait-metric.ts).
+                          const sev = waitSeverity(h.wait_minutes, h.wait_metric);
+                          return (
+                            <span
+                              className={`inline-block mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${severityPill(sev)}`}
+                            >
+                              {severityLabel(sev)}
+                            </span>
+                          );
+                        })()}
                       </>
                     ) : displayWait !== null ? (
                       <>

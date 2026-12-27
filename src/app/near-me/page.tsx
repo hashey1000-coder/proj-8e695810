@@ -28,6 +28,8 @@ export default function NearMePage() {
         region: h.region,
         type: h.type,
         wait_minutes: h.wait_minutes,
+        wait_label: h.wait_label,
+        wait_metric: h.wait_metric,
         patients_waiting: h.patients_waiting,
         typical_wait: typical?.avgWaitMinutes ?? null,
         pct_within_4h: typical?.pctWithin4h ?? null,

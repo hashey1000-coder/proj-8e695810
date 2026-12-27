@@ -29,7 +29,10 @@ export default function DataSourcesPage() {
         Many trusts publish their own live or near-live waiting-time page for
         patients. Where they do, that&apos;s our primary source and gives a{" "}
         <strong>live reading</strong>, shown as published with the time we collected
-        it. These are the freshest figures on the site.
+        it and a label saying what the trust measures: its longest wait, a typical
+        wait, or the average time in the department. These are the freshest figures
+        on the site. If a trust&apos;s own page says its figures haven&apos;t been
+        updated for more than three hours, we stop showing them as live.
       </p>
 
       <h2>NHS England — monthly A&amp;E statistics (estimate)</h2>
@@ -62,7 +65,9 @@ export default function DataSourcesPage() {
       <p>
         For Northern Ireland we use the emergency-department waiting information
         published for the public, including each department&apos;s stated opening
-        hours, which we keep in step with the source.
+        hours, which we keep in step with the source. Its &quot;typical waiting
+        time&quot; is the median time from arrival to being seen by a clinician, and
+        we label it that way.
       </p>
 
       <h2>A note on accuracy and ownership</h2>

@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { TrustBlock } from "@/components/TrustBlock";
 import { getAllHospitalsWithWaits, type HospitalWithWait } from "@/lib/data/hospitals";
+import { METRICS, comparableWait, metricOf } from "@/lib/wait-metric";
 import { formatWaitTime, waitSeverity, severityLabel, severityPill } from "@/lib/utils";
 
 export interface QuickestFaq {
@@ -40,12 +41,13 @@ const COMPARE_ROWS: { label: string; utc: string; miu: string; ae: string }[] = 
 ];
 
 // A published 0 means nobody is queueing; "0 min" reads like a broken feed.
-function waitText(m: number): string {
-  return m === 0 ? "No queue" : formatWaitTime(m);
+function waitText(m: number, label?: string | null): string {
+  return label ? label : m === 0 ? "No queue" : formatWaitTime(m);
 }
 
+// Fair basis: units publish different measures (longest vs typical wait).
 function rankLive(a: HospitalWithWait, b: HospitalWithWait): number {
-  return (a.wait_minutes as number) - (b.wait_minutes as number);
+  return comparableWait(a.wait_minutes as number, a.wait_metric) - comparableWait(b.wait_minutes as number, b.wait_metric);
 }
 
 export function QuickestNow({
@@ -101,8 +103,9 @@ export function QuickestNow({
                 <span className="font-normal text-slate-400"> · {top.city}</span>
               </p>
               <p className="text-2xl font-extrabold text-teal-400 tabular-nums">
-                {waitText(top.wait_minutes as number)}
+                {waitText(top.wait_minutes as number, top.wait_label)}
               </p>
+              <p className="text-[11px] text-slate-400">{METRICS[metricOf(top.wait_metric)].phrase}</p>
             </Link>
           )}
           <p className="mt-4 text-xs text-slate-500">
@@ -117,7 +120,7 @@ export function QuickestNow({
             <h2 className="text-lg font-extrabold text-stone-900 mb-3">Ranked by current wait</h2>
             <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
               {live.map((h, i) => {
-                const sev = waitSeverity(h.wait_minutes);
+                const sev = waitSeverity(h.wait_minutes, h.wait_metric);
                 return (
                   <Link
                     key={h.id}
@@ -133,11 +136,12 @@ export function QuickestNow({
                     </div>
                     <span className="text-right shrink-0">
                       <span className="block font-extrabold text-stone-900 tabular-nums">
-                        {waitText(h.wait_minutes as number)}
+                        {waitText(h.wait_minutes as number, h.wait_label)}
                       </span>
-                      {h.patients_waiting !== null && (
-                        <span className="block text-[10px] text-stone-400">{h.patients_waiting} waiting</span>
-                      )}
+                      <span className="block text-[10px] text-stone-400 whitespace-nowrap">
+                        {METRICS[metricOf(h.wait_metric)].short}
+                        {h.patients_waiting !== null && ` · ${h.patients_waiting} waiting`}
+                      </span>
                     </span>
                     <span className={`px-2 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${severityPill(sev)}`}>
                       {severityLabel(sev)}

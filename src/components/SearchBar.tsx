@@ -176,10 +176,10 @@ export function SearchBar({ hospitals }: { hospitals: HospitalWithWait[] }) {
               {h.wait_minutes !== null && (
                 <span className="flex items-center gap-1.5 ml-4">
                   <span
-                    className={`w-2 h-2 rounded-full ${severityDotColor(waitSeverity(h.wait_minutes))}`}
+                    className={`w-2 h-2 rounded-full ${severityDotColor(waitSeverity(h.wait_minutes, h.wait_metric))}`}
                   />
                   <span className="text-sm font-bold text-stone-700 whitespace-nowrap">
-                    {h.wait_minutes}m
+                    {h.wait_label ?? `${h.wait_minutes}m`}
                   </span>
                 </span>
               )}

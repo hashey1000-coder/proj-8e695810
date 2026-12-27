@@ -1,4 +1,5 @@
 import { scrapeNorthernIreland } from "./northern-ireland";
+import { scrapeEastNorthHerts } from "./east-north-herts";
 import { scrapeSource } from "./generic";
 import { SOURCES } from "./sources";
 
@@ -18,6 +19,17 @@ export async function runAllScrapers(): Promise<ScrapeResult[]> {
 
   const niResult = await scrapeNorthernIreland();
   results.push({ source: "HSC Northern Ireland", ...niResult });
+
+  try {
+    results.push({ source: "East and North Hertfordshire NHS Trust", ...(await scrapeEastNorthHerts()) });
+  } catch (err) {
+    results.push({
+      source: "East and North Hertfordshire NHS Trust",
+      success: false,
+      hospitalsUpdated: 0,
+      errors: [err instanceof Error ? err.message : String(err)],
+    });
+  }
 
   for (const source of SOURCES) {
     try {

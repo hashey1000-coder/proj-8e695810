@@ -28,7 +28,14 @@ function slot(day: number, hour: number): string {
  * even a consistently busy A&E still shows *when* it eases off. Absolute
  * waits live in the tooltip and the callouts.
  */
-export function WeeklyHeatmap({ pattern }: { pattern: WeeklyPattern }) {
+export function WeeklyHeatmap({
+  pattern,
+  metric,
+}: {
+  pattern: WeeklyPattern;
+  /** What the hospital's figures measure, so tooltips use the right thresholds. */
+  metric?: string | null;
+}) {
   return (
     <div>
       {(pattern.quietest || pattern.busiest) && (
@@ -90,7 +97,7 @@ export function WeeklyHeatmap({ pattern }: { pattern: WeeklyPattern }) {
                 const title =
                   avg === null
                     ? `${slot(d, h)} — no readings yet`
-                    : `${slot(d, h)} — ~${formatWaitTime(avg)} (${severityLabel(waitSeverity(avg))})`;
+                    : `${slot(d, h)} — ~${formatWaitTime(avg)} (${severityLabel(waitSeverity(avg, metric))})`;
                 return (
                   <div
                     key={`${d}-${h}`}
