@@ -12,19 +12,20 @@ export const MAX_SOURCE_AGE_MINUTES = 180;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 // Separators between label, date and time vary by page (and by how tags
-// were flattened), so allow spaces, commas and pipes between the parts.
-const LEAD = String.raw`(?:last\s+updated|updated|correct\s+as\s+(?:of|at)|as\s+(?:of|at))[\s|]*:?[\s|]*(?:on\s+)?`;
+// were flattened), so allow spaces, commas and pipes between the parts, and
+// a linking "on"/"at" ("Waiting times last updated at 27 December 2026 at 4:20pm").
+const LEAD = String.raw`(?:last\s+updated|updated|correct\s+as\s+(?:of|at)|as\s+(?:of|at))[\s|]*:?[\s|]*(?:(?:on|at)[\s|]+)?`;
 const DATE = String.raw`(?:[a-z]+day[\s,|]+)?(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?\s+(\d{4})`;
 const TIME = String.raw`(\d{1,2})[:.](\d{2})\s*(am|pm)?`;
 // "22 Dec 2026 06:35"  ·  "27 Dec 2026 at 3.40 pm"
-const DATE_THEN_TIME = new RegExp(LEAD + DATE + String.raw`[\s,|]*(?:at\s+)?` + TIME, "gi");
+const DATE_THEN_TIME = new RegExp(LEAD + DATE + String.raw`[\s,|]*(?:at[\s|]+)?` + TIME, "gi");
 // "10:13 on 27th December 2026"  ·  "10:09 , Sunday, 27 December 2026"  ·  "3.40 pm, Sunday 27 December 2026"
-const TIME_THEN_DATE = new RegExp(LEAD + TIME + String.raw`[\s,|]*(?:on\s+)?[\s,|]*` + DATE, "gi");
+const TIME_THEN_DATE = new RegExp(LEAD + TIME + String.raw`[\s,|]*(?:on[\s|]+)?[\s,|]*` + DATE, "gi");
 
 // UK numeric dates, day first: "13:32 | 23/12/26" (Wigan) · "23/12/2026 13:32"
 const NUM_DATE = String.raw`(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})`;
-const TIME_THEN_NUM_DATE = new RegExp(LEAD + TIME + String.raw`[\s,|]*(?:on\s+)?[\s,|]*` + NUM_DATE, "gi");
-const NUM_DATE_THEN_TIME = new RegExp(LEAD + NUM_DATE + String.raw`[\s,|]*(?:at\s+)?` + TIME, "gi");
+const TIME_THEN_NUM_DATE = new RegExp(LEAD + TIME + String.raw`[\s,|]*(?:on[\s|]+)?[\s,|]*` + NUM_DATE, "gi");
+const NUM_DATE_THEN_TIME = new RegExp(LEAD + NUM_DATE + String.raw`[\s,|]*(?:at[\s|]+)?` + TIME, "gi");
 
 /** Offset of UK local time from UTC at a given instant, in minutes (0 or 60). */
 function londonOffsetMinutes(utcMs: number): number {
