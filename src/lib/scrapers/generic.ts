@@ -350,11 +350,23 @@ export function parseGeneric(body: string, config: SourceConfig): ParsedWaitTime
         if (!normText.includes(norm(mapping.siteKey))) continue;
         const waitMinutes = parseWaitText(text);
         if (waitMinutes === null) continue;
-        // Ignore "closed" mentions inside X-ray schedule notes — the Cornwall MIU pages
-        // list X-ray hours like "Closed X-Ray:" or "Open X-Ray: Closed on Sunday", which
-        // are not the unit's own status. Only skip on a genuine unit closure/reopening.
-        const statusText = text.replace(/(?:open|closed)\s*x-?ray:[^.]*\.?/gi, " ");
-        const closed = /\bcurrently closed\b|\breopening on\b|\bclosed\b/i.test(statusText);
+        // A block that publishes its own status element (Cornwall's
+        // `MIUWaits_Status_Open` / `MIUWaits_Status_Closed`) is believed over its
+        // wording: its opening-hours notes routinely say things like "Closed on
+        // Friday 25 December. Usually open every day…" while the unit is open,
+        // which the keyword check below read as closed — dropping six open
+        // Cornish units for a week over Christmas 2026.
+        const statusEls = $(el).find("[class*='Status_Open'], [class*='Status_Closed']");
+        let closed: boolean;
+        if (statusEls.length === 1) {
+          closed = /Status_Closed/.test(statusEls.attr("class") ?? "");
+        } else {
+          // No single status element: fall back to the wording. Ignore "closed"
+          // inside X-ray schedule notes ("Open X-Ray: Closed on Sunday"), which
+          // aren't the unit's own status.
+          const statusText = text.replace(/(?:open|closed)\s*x-?ray:[^.]*\.?/gi, " ");
+          closed = /\bcurrently closed\b|\breopening on\b|\bclosed\b/i.test(statusText);
+        }
         candidates.push({
           text, slug: mapping.slug, name: mapping.name,
           wait: waitMinutes, type: mapping.type, len: textLen, closed,
