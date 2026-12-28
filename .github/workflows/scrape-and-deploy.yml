@@ -73,6 +73,27 @@ jobs:
       - name: Build static site
         run: npm run build
 
+      # Vercel (behind Cloudflare) is the new host. The build runs here and only
+      # the finished files are uploaded. Skipped until VERCEL_TOKEN exists. The
+      # cPanel upload below stays until the move has settled.
+      - name: Deploy to Vercel
+        continue-on-error: true  # must not block the cPanel upload during the move
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: team_fglw6f0TIQRtBepT36bqPQXc
+          VERCEL_PROJECT_ID: prj_1tp5SdlagUWtzlWBTlE2z9NtSuqU
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::VERCEL_TOKEN is not set; skipping the Vercel deploy."
+            exit 0
+          fi
+          npm install -g vercel@69.10.0
+          vercel pull --yes --environment production --token "$VERCEL_TOKEN"
+          vercel build --prod --token "$VERCEL_TOKEN"
+          rm -f .vercel/output/static/.htaccess
+          vercel deploy --prebuilt --prod --archive=tgz --yes --token "$VERCEL_TOKEN"
+
       # The hosting account has shell access disabled, so deployment is
       # pure SFTP — no remote commands.
       #
