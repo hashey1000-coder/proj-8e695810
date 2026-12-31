@@ -32,6 +32,30 @@ export async function fetchWithRetry(
   throw lastError;
 }
 
+function parseBody(body: string, config: SourceConfig): ParsedWaitTime[] {
+  switch (config.sourceType) {
+    case "json":
+      return parseJson(body, config);
+    case "plain-text":
+      return parsePlainText(body, config);
+    case "html-table":
+      return parseHtmlTable(body, config);
+    case "html-embedded":
+      return parseHtmlEmbedded(body, config);
+    case "generic":
+    default:
+      return parseGeneric(body, config);
+  }
+}
+
+/** One-line description of a page that gave no figures: size, title, and
+ *  whether it mentions a wait at all. */
+export function describePage(body: string): string {
+  const title = body.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1].replace(/\s+/g, " ").trim().slice(0, 60);
+  const mentionsWait = /wait/i.test(body.replace(/<[^>]+>/g, " "));
+  return `${body.length} bytes, title "${title ?? "none"}", ${mentionsWait ? "mentions waits" : "no mention of waits"}`;
+}
+
 export async function scrapeSource(config: SourceConfig): Promise<{
   success: boolean;
   hospitalsUpdated: number;
@@ -41,58 +65,48 @@ export async function scrapeSource(config: SourceConfig): Promise<{
   let hospitalsUpdated = 0;
 
   try {
-    const response = await fetchWithRetry(config.sourceUrl, {
-      headers: { "User-Agent": USER_AGENT },
-    });
+    // A page that loads but has no figures (Torbay does this every few
+    // runs) is fetched once more after a short pause before we give up.
+    let body = "";
+    let parsed: ParsedWaitTime[] = [];
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const response = await fetchWithRetry(config.sourceUrl, {
+        headers: { "User-Agent": USER_AGENT },
+      });
 
-    if (!response.ok) {
-      return {
-        success: false,
-        hospitalsUpdated: 0,
-        errors: [`HTTP ${response.status} from ${config.sourceUrl}`],
-      };
-    }
+      if (!response.ok) {
+        return {
+          success: false,
+          hospitalsUpdated: 0,
+          errors: [`HTTP ${response.status} from ${config.sourceUrl}`],
+        };
+      }
 
-    const body = await response.text();
+      body = await response.text();
 
-    // Refuse figures the trust's own page says it hasn't refreshed.
-    const pageText = body
-      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;/g, " ");
-    const staleFor = staleByMinutes(pageText);
-    if (staleFor !== null) {
-      const hrs = Math.round(staleFor / 60);
-      return {
-        success: false,
-        hospitalsUpdated: 0,
-        errors: [`page says its figures were last updated ${hrs >= 48 ? `${Math.round(hrs / 24)} days` : `${hrs} hours`} ago — not published as live`],
-      };
-    }
+      // Refuse figures the trust's own page says it hasn't refreshed.
+      const pageText = body
+        .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ");
+      const staleFor = staleByMinutes(pageText);
+      if (staleFor !== null) {
+        const hrs = Math.round(staleFor / 60);
+        return {
+          success: false,
+          hospitalsUpdated: 0,
+          errors: [`page says its figures were last updated ${hrs >= 48 ? `${Math.round(hrs / 24)} days` : `${hrs} hours`} ago — not published as live`],
+        };
+      }
 
-    let parsed: ParsedWaitTime[];
-
-    switch (config.sourceType) {
-      case "json":
-        parsed = parseJson(body, config);
-        break;
-      case "plain-text":
-        parsed = parsePlainText(body, config);
-        break;
-      case "html-table":
-        parsed = parseHtmlTable(body, config);
-        break;
-      case "html-embedded":
-        parsed = parseHtmlEmbedded(body, config);
-        break;
-      case "generic":
-      default:
-        parsed = parseGeneric(body, config);
-        break;
+      parsed = parseBody(body, config);
+      if (parsed.length > 0 || attempt === 2) break;
+      await new Promise((r) => setTimeout(r, 5000));
     }
 
     if (parsed.length === 0) {
-      errors.push("No wait times found in response");
+      // Say what came back, so a block page or redesign shows in the run log.
+      errors.push(`No wait times found in response (${describePage(body)})`);
     }
 
     const db = getDb();
