@@ -73,22 +73,15 @@ jobs:
       - name: Build static site
         run: npm run build
 
-      # Vercel (behind Cloudflare) hosts the site. The build runs here and only
-      # the finished files are uploaded, so Vercel bills no build of its own.
-      # The old cPanel upload was removed once the domain moved to Vercel.
-      - name: Deploy to Vercel
+      # Cloudflare hosts the site; only the finished files are uploaded.
+      # Setup is in cloudflare/ (see publish.sh and _headers there).
+      - name: Publish to Cloudflare
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: team_fglw6f0TIQRtBepT36bqPQXc
-          VERCEL_PROJECT_ID: prj_1tp5SdlagUWtzlWBTlE2z9NtSuqU
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 82030bc79353891dd168365653f6a52a
         run: |
-          set -euo pipefail
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::error::VERCEL_TOKEN is not set, so the site cannot be deployed."
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the site cannot be published."
             exit 1
           fi
-          npm install -g vercel@69.10.0
-          vercel pull --yes --environment production --token "$VERCEL_TOKEN"
-          vercel build --prod --token "$VERCEL_TOKEN"
-          rm -f .vercel/output/static/.htaccess
-          vercel deploy --prebuilt --prod --archive=tgz --yes --token "$VERCEL_TOKEN"
+          bash cloudflare/publish.sh out
